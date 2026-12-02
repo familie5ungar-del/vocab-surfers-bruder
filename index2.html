@@ -1,0 +1,2507 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Vocab Surfers 3D – C'est parti! &amp; Unité 1</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b1120;
+      font-family: 'Inter', sans-serif;
+      touch-action: none;
+    }
+    .font-game {
+      font-family: 'Fredoka', 'Inter', sans-serif;
+    }
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+    .card-glass {
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75);
+    }
+    .btn-arcade {
+      transition: transform 0.08s ease, filter 0.12s ease;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+    }
+    .btn-arcade:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+    }
+    #screenVignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      transition: box-shadow 0.25s ease;
+    }
+    .vignette-slowmo {
+      box-shadow: inset 0 0 90px rgba(56, 189, 248, 0.48);
+    }
+    .vignette-fever {
+      box-shadow: inset 0 0 95px rgba(250, 204, 21, 0.48);
+    }
+    @keyframes popToast {
+      0% { opacity: 0; transform: translateY(10px) scale(0.92); }
+      15% { opacity: 1; transform: translateY(0) scale(1.04); }
+      85% { opacity: 1; transform: translateY(-4px) scale(1); }
+      100% { opacity: 0; transform: translateY(-16px) scale(0.96); }
+    }
+    .toast-anim {
+      animation: popToast 1.85s ease forwards;
+    }
+  </style>
+</head>
+<body class="text-white">
+  <!-- Full-Screen 3D Canvas -->
+  <canvas id="gameCanvas"></canvas>
+  <div id="screenVignette"></div>
+
+  <!-- IN-GAME HUD -->
+  <div id="hud" class="hidden fixed inset-x-0 top-0 z-20 pointer-events-none p-2.5 sm:p-4">
+    <div class="max-w-4xl mx-auto flex flex-col gap-2">
+      <!-- Top Bar -->
+      <div class="flex items-center justify-between gap-2">
+        <!-- Hearts, Hoverboard Stock & Streak -->
+        <div class="flex items-center gap-2 bg-slate-950/85 border border-white/15 px-3 py-1.5 rounded-2xl shadow-lg">
+          <div id="heartsContainer" class="flex items-center gap-1 text-sm sm:text-base"></div>
+          <div class="h-4 w-[1px] bg-white/20"></div>
+          <div class="text-xs sm:text-sm font-extrabold text-cyan-300" title="Hoverboard-Vorrat (2x Leertaste)">
+            🛹 <span id="hudBoardStock">3</span>
+          </div>
+          <div class="h-4 w-[1px] bg-white/20"></div>
+          <div class="text-xs sm:text-sm font-extrabold text-amber-300">
+            <span id="streakDisplay">x1</span>
+          </div>
+        </div>
+
+        <!-- Active Power-ups & Hoverboard Countdown -->
+        <div class="flex items-center gap-1.5 flex-wrap justify-center">
+          <div id="feverPill" class="hidden items-center gap-1 bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-game font-bold text-xs px-2.5 py-1 rounded-full shadow">
+            <span>⚡ FEVER x5</span>
+          </div>
+          <div id="boardPill" class="hidden items-center gap-1.5 bg-cyan-400 text-slate-950 font-game font-bold text-xs px-2.5 py-1 rounded-full shadow">
+            <span>🛹 AKTIV</span>
+            <div class="w-12 h-2 bg-slate-950/30 rounded-full overflow-hidden">
+              <div id="boardProgressBar" class="h-full bg-slate-950 w-full"></div>
+            </div>
+            <span id="boardTimeText">12s</span>
+          </div>
+          <div id="magnetPill" class="hidden items-center gap-1 bg-rose-500 text-white font-game font-bold text-xs px-2.5 py-1 rounded-full shadow">
+            <span>🧲</span><span id="magnetTimeText">8s</span>
+          </div>
+          <div id="sneakerPill" class="hidden items-center gap-1 bg-emerald-400 text-slate-950 font-game font-bold text-xs px-2.5 py-1 rounded-full shadow">
+            <span>👟</span><span id="sneakerTimeText">8s</span>
+          </div>
+        </div>
+
+        <!-- Coins, Score, Mute & Pause -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <div class="flex items-center gap-2 bg-slate-950/85 border border-white/15 px-3 py-1.5 rounded-2xl shadow-lg">
+            <span class="text-amber-300 font-bold text-xs sm:text-sm">🥐 <span id="coinsDisplay">0</span></span>
+            <div class="h-4 w-[1px] bg-white/20"></div>
+            <span id="scoreDisplay" class="font-game font-bold text-base sm:text-xl text-white">0</span>
+          </div>
+          <button id="muteBtnHud" type="button" title="Ton an/aus" class="pointer-events-auto btn-arcade bg-slate-900/90 hover:bg-slate-800 border border-white/20 w-10 h-10 rounded-xl flex items-center justify-center text-base">
+            🔊
+          </button>
+          <button id="pauseBtn" type="button" title="Pause" class="pointer-events-auto btn-arcade bg-slate-900/90 hover:bg-slate-800 border border-white/20 w-10 h-10 rounded-xl flex items-center justify-center text-base font-bold">
+            ⏸
+          </button>
+        </div>
+      </div>
+
+      <!-- Vocab Gate Prompt & 3.5s Slow-Motion Countdown -->
+      <div id="vocabBanner" class="hidden mx-auto w-full max-w-xl bg-slate-950/95 border-2 border-cyan-400 rounded-2xl p-3 sm:p-4 text-center shadow-2xl">
+        <div class="flex items-center justify-between text-[11px] sm:text-xs font-extrabold uppercase tracking-wider mb-1">
+          <span id="vocabDirBadge" class="text-cyan-300">DEUTSCH → FRANZÖSISCH</span>
+          <span class="text-amber-300">⏳ ZEITLUPE: <span id="gateTimerText">3.5s</span></span>
+        </div>
+        <div id="vocabPromptText" class="font-game text-2xl sm:text-3xl font-bold text-white leading-tight my-1">
+          ich mag
+        </div>
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mt-2 border border-white/10">
+          <div id="gateTimerBar" class="h-full bg-gradient-to-r from-cyan-400 via-amber-300 to-rose-500 w-full transition-none"></div>
+        </div>
+      </div>
+
+      <!-- Floating Feedback Toast -->
+      <div id="feedbackContainer" class="flex justify-center min-h-[28px]"></div>
+    </div>
+  </div>
+
+  <!-- CLICKABLE / TAPPABLE 3-LANE ANSWER PILLS (During Vocab Gates) -->
+  <div id="vocabLaneCards" class="hidden fixed bottom-20 sm:bottom-24 inset-x-0 z-20 px-2.5 sm:px-6 pointer-events-none">
+    <div class="max-w-3xl mx-auto grid grid-cols-3 gap-2 sm:gap-3">
+      <button type="button" data-lane="-1" class="lane-choice-card pointer-events-auto btn-arcade bg-slate-950/95 hover:bg-slate-900 border-2 border-cyan-400/70 rounded-2xl p-2.5 sm:p-3.5 text-center shadow-xl">
+        <div class="text-[10px] sm:text-xs font-extrabold text-cyan-300 uppercase mb-0.5">⬅️ Links</div>
+        <div class="lane-card-text font-game font-bold text-sm sm:text-lg text-white leading-snug break-words">-</div>
+      </button>
+      <button type="button" data-lane="0" class="lane-choice-card pointer-events-auto btn-arcade bg-slate-950/95 hover:bg-slate-900 border-2 border-cyan-400/70 rounded-2xl p-2.5 sm:p-3.5 text-center shadow-xl">
+        <div class="text-[10px] sm:text-xs font-extrabold text-cyan-300 uppercase mb-0.5">⬆️ Mitte</div>
+        <div class="lane-card-text font-game font-bold text-sm sm:text-lg text-white leading-snug break-words">-</div>
+      </button>
+      <button type="button" data-lane="1" class="lane-choice-card pointer-events-auto btn-arcade bg-slate-950/95 hover:bg-slate-900 border-2 border-cyan-400/70 rounded-2xl p-2.5 sm:p-3.5 text-center shadow-xl">
+        <div class="text-[10px] sm:text-xs font-extrabold text-cyan-300 uppercase mb-0.5">Rechts ➡️</div>
+        <div class="lane-card-text font-game font-bold text-sm sm:text-lg text-white leading-snug break-words">-</div>
+      </button>
+    </div>
+  </div>
+
+  <!-- BOTTOM ARCADE CONTROLS -->
+  <div id="mobileControls" class="hidden fixed bottom-3 sm:bottom-5 inset-x-0 z-20 px-3 sm:px-6 pointer-events-none">
+    <div class="max-w-xl mx-auto flex items-center justify-between gap-2">
+      <button id="btnLeft" type="button" class="pointer-events-auto btn-arcade bg-slate-900/90 hover:bg-slate-800 border-2 border-white/20 rounded-2xl w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center text-xl font-bold">
+        ⬅️
+      </button>
+      <button id="btnJump" type="button" class="pointer-events-auto btn-arcade bg-emerald-500 hover:bg-emerald-400 border-2 border-emerald-200/70 rounded-2xl flex-1 h-12 sm:h-14 flex items-center justify-center gap-1.5 font-game font-bold text-xs sm:text-sm text-slate-950">
+        <span>⬆️</span><span>SPRINGEN</span>
+      </button>
+      <button id="btnBoard" type="button" title="Hoverboard aktivieren (2x Leertaste oder Doppeltipp)" class="pointer-events-auto btn-arcade bg-amber-400 hover:bg-amber-300 border-2 border-yellow-100 rounded-2xl px-3 h-12 sm:h-14 flex items-center justify-center gap-1 font-game font-bold text-xs sm:text-sm text-slate-950">
+        <span>🛹</span><span id="btnBoardCount">3</span>
+      </button>
+      <button id="btnSlide" type="button" class="pointer-events-auto btn-arcade bg-cyan-400 hover:bg-cyan-300 border-2 border-cyan-100/70 rounded-2xl flex-1 h-12 sm:h-14 flex items-center justify-center gap-1.5 font-game font-bold text-xs sm:text-sm text-slate-950">
+        <span>⬇️</span><span>RUTSCHEN</span>
+      </button>
+      <button id="btnRight" type="button" class="pointer-events-auto btn-arcade bg-slate-900/90 hover:bg-slate-800 border-2 border-white/20 rounded-2xl w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center text-xl font-bold">
+        ➡️
+      </button>
+    </div>
+  </div>
+
+  <!-- START SCREEN OVERLAY -->
+  <div id="startScreen" class="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-6 bg-slate-950/50 backdrop-blur-[2px] overflow-y-auto">
+    <div class="card-glass rounded-3xl max-w-lg w-full p-5 sm:p-7 text-center my-auto">
+      <!-- Top Badges -->
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <span class="inline-flex items-center gap-1.5 bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-xs font-extrabold px-3 py-1 rounded-full">
+          🚇 C'est parti! &amp; Unité 1
+        </span>
+        <div class="flex items-center gap-1.5">
+          <div class="inline-flex items-center gap-2 bg-slate-900/95 border border-amber-400/40 px-2.5 py-1 rounded-full text-xs font-extrabold">
+            <span class="text-amber-300">🥐 <span id="menuCoinsBadge">0</span></span>
+            <span class="text-white/20">|</span>
+            <span class="text-cyan-300">🛹 <span id="menuBoardsBadge">3</span></span>
+            <span class="text-white/20">|</span>
+            <span class="text-rose-400">❤️ <span id="menuLivesBadge">0</span></span>
+          </div>
+          <button id="muteBtnMenu" type="button" title="Ton an/aus" class="btn-arcade bg-slate-900 hover:bg-slate-800 border border-white/20 w-8 h-8 rounded-full flex items-center justify-center text-xs">
+            🔊
+          </button>
+        </div>
+      </div>
+
+      <!-- Title -->
+      <h1 class="font-game text-3xl sm:text-5xl font-bold bg-gradient-to-r from-amber-300 via-white to-cyan-300 bg-clip-text text-transparent mb-1">
+        VOCAB SURFERS 3D
+      </h1>
+      <p class="text-slate-300 text-xs sm:text-sm mb-4">
+        Surfe durch Paris, spring über Metro-Züge &amp; wähle in Zeitlupe die richtige Vokabel!
+      </p>
+
+      <!-- Highscore Pill -->
+      <div class="inline-flex items-center gap-2 bg-amber-400/15 border border-amber-300/30 text-amber-200 text-xs font-bold px-3.5 py-1 rounded-full mb-4">
+        <span>🏆 Highscore: <strong id="menuHighscoreText">0</strong></span>
+        <span>•</span>
+        <span>2× Leertaste = Hoverboard 🛹</span>
+      </div>
+
+      <!-- Filter Pills: Auswahl -->
+      <div class="text-left mb-3">
+        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">
+          1. Vokabel-Auswahl
+        </label>
+        <div class="grid grid-cols-4 gap-1.5">
+          <button type="button" data-scope="all" class="scope-pill bg-cyan-500 text-slate-950 font-bold text-xs py-2 rounded-xl border border-cyan-300">
+            Alle (79)
+          </button>
+          <button type="button" data-scope="cestparti" class="scope-pill bg-slate-900/90 text-slate-300 font-bold text-[11px] py-2 rounded-xl border border-white/15 hover:bg-slate-800">
+            C'est parti!
+          </button>
+          <button type="button" data-scope="unite1" class="scope-pill bg-slate-900/90 text-slate-300 font-bold text-[11px] py-2 rounded-xl border border-white/15 hover:bg-slate-800">
+            Unité 1
+          </button>
+          <button type="button" id="scopeMistakesBtn" data-scope="mistakes" class="scope-pill bg-slate-900/90 text-slate-500 font-bold text-xs py-2 rounded-xl border border-white/10" disabled>
+            Fehler (0)
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Pills: Richtung -->
+      <div class="text-left mb-5">
+        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">
+          2. Abfragerichtung
+        </label>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" data-dir="mixed" class="dir-pill bg-amber-400 text-slate-950 font-bold text-xs py-2 rounded-xl border border-amber-200">
+            🔀 Gemischt
+          </button>
+          <button type="button" data-dir="de-fr" class="dir-pill bg-slate-900/90 text-slate-300 font-bold text-xs py-2 rounded-xl border border-white/15 hover:bg-slate-800">
+            DE → FR
+          </button>
+          <button type="button" data-dir="fr-de" class="dir-pill bg-slate-900/90 text-slate-300 font-bold text-xs py-2 rounded-xl border border-white/15 hover:bg-slate-800">
+            FR → DE
+          </button>
+        </div>
+      </div>
+
+      <!-- Huge Bright Green Start Button -->
+      <button id="startBtn" type="button" class="btn-arcade w-full bg-gradient-to-r from-emerald-400 to-green-500 hover:from-emerald-300 hover:to-green-400 text-slate-950 font-game font-bold text-xl sm:text-2xl py-4 px-6 rounded-2xl tracking-wide mb-3">
+        ▶ JETZT STARTEN
+      </button>
+
+      <!-- Shop & Vocab List Buttons -->
+      <div class="grid grid-cols-3 gap-2">
+        <button id="openShopBtn" type="button" class="col-span-2 btn-arcade bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 border border-indigo-300/40 text-white font-game font-bold text-sm sm:text-base py-3 px-3 rounded-2xl">
+          🛒 SHOP (Skins, Boards &amp; Packs)
+        </button>
+        <button id="openVocabListBtn" type="button" class="btn-arcade bg-slate-800 hover:bg-slate-700 border border-white/15 text-white font-bold text-xs sm:text-sm py-3 px-2 rounded-2xl">
+          📖 Liste (79)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE OVERLAY -->
+  <div id="pauseOverlay" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="card-glass rounded-3xl max-w-sm w-full p-6 text-center">
+      <h2 class="font-game text-3xl font-bold text-white mb-2">PAUSE</h2>
+      <p class="text-slate-300 text-sm mb-5">Kurze Verschnaufpause in Paris.</p>
+      <div class="flex flex-col gap-2.5">
+        <button id="resumeBtn" type="button" class="btn-arcade w-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-game font-bold text-lg py-3 rounded-2xl">
+          ▶ Weiterspielen
+        </button>
+        <button id="pauseMenuBtn" type="button" class="btn-arcade w-full bg-slate-800 hover:bg-slate-700 border border-white/15 text-white font-bold text-sm py-3 rounded-2xl">
+          Zurück zum Menü
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER OVERLAY -->
+  <div id="gameOverOverlay" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-6 bg-slate-950/80 backdrop-blur-md overflow-y-auto">
+    <div class="card-glass rounded-3xl max-w-lg w-full p-5 sm:p-7 text-center my-auto">
+      <div class="text-4xl mb-1">🏁</div>
+      <h2 class="font-game text-3xl font-bold text-white mb-1">LAUF BEENDET!</h2>
+      <p id="endSummaryText" class="text-slate-300 text-xs sm:text-sm mb-4">Stark gesurft!</p>
+
+      <div class="grid grid-cols-4 gap-2 mb-4">
+        <div class="bg-slate-900/90 border border-white/10 rounded-2xl p-2.5">
+          <div class="text-[10px] font-bold text-slate-400 uppercase">Punkte</div>
+          <div id="finalScoreText" class="font-game text-lg sm:text-xl font-bold text-amber-300">0</div>
+        </div>
+        <div class="bg-slate-900/90 border border-white/10 rounded-2xl p-2.5">
+          <div class="text-[10px] font-bold text-slate-400 uppercase">Highscore</div>
+          <div id="finalHighscoreText" class="font-game text-lg sm:text-xl font-bold text-purple-300">0</div>
+        </div>
+        <div class="bg-slate-900/90 border border-white/10 rounded-2xl p-2.5">
+          <div class="text-[10px] font-bold text-slate-400 uppercase">Coins +</div>
+          <div id="finalCoinsText" class="font-game text-lg sm:text-xl font-bold text-yellow-300">+0</div>
+        </div>
+        <div class="bg-slate-900/90 border border-white/10 rounded-2xl p-2.5">
+          <div class="text-[10px] font-bold text-slate-400 uppercase">Quote</div>
+          <div id="finalAccText" class="font-game text-lg sm:text-xl font-bold text-cyan-300">100%</div>
+        </div>
+      </div>
+
+      <!-- Missed Words Review -->
+      <div id="missedBox" class="hidden text-left bg-rose-950/40 border border-rose-500/40 rounded-2xl p-3 mb-4 max-h-36 overflow-y-auto">
+        <div class="text-xs font-extrabold text-rose-300 uppercase mb-1.5">Zum Wiederholen:</div>
+        <ul id="missedList" class="space-y-1 text-xs sm:text-sm text-slate-200"></ul>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <button id="practiceMissedBtn" type="button" class="hidden btn-arcade w-full bg-rose-500 hover:bg-rose-400 text-white font-game font-bold text-base py-3 rounded-2xl">
+          🎯 Fehler-Vokabeln direkt üben
+        </button>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="restartBtn" type="button" class="col-span-2 btn-arcade bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-game font-bold text-lg py-3 rounded-2xl">
+            🔄 Nochmal
+          </button>
+          <button id="endShopBtn" type="button" class="btn-arcade bg-indigo-600 hover:bg-indigo-500 border border-indigo-300/40 text-white font-game font-bold text-base py-3 rounded-2xl">
+            🛒 SHOP
+          </button>
+        </div>
+        <button id="endMenuBtn" type="button" class="btn-arcade w-full bg-slate-800 hover:bg-slate-700 border border-white/15 text-white font-bold text-sm py-2.5 rounded-2xl">
+          Zurück zum Hauptmenü
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHOP MODAL -->
+  <div id="shopModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-md">
+    <div class="card-glass rounded-3xl max-w-xl w-full max-h-[88vh] flex flex-col p-5 sm:p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-white/15">
+        <div>
+          <h3 class="font-game text-2xl font-bold text-white">🛒 SURFER SHOP</h3>
+          <p class="text-xs text-slate-400">Skins, Hoverboard-Designs, Board-Vorrat &amp; Upgrades</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 font-game font-bold text-xs sm:text-sm px-2.5 py-1 rounded-xl">
+            🛹 <span id="shopBoardsDisplay">3</span>
+          </div>
+          <div class="bg-amber-400/20 border border-amber-300/50 text-amber-300 font-game font-bold text-xs sm:text-sm px-3 py-1 rounded-xl">
+            🥐 <span id="shopCoinsDisplay">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shop Tabs -->
+      <div class="grid grid-cols-3 gap-2 my-3">
+        <button type="button" data-tab="skins" class="shop-tab bg-indigo-600 border-2 border-indigo-300 text-white font-game font-bold text-xs sm:text-sm py-2 rounded-xl">
+          👕 Skins
+        </button>
+        <button type="button" data-tab="boards" class="shop-tab bg-slate-900 border-2 border-white/10 text-slate-300 font-game font-bold text-xs sm:text-sm py-2 rounded-xl">
+          🛹 Boards
+        </button>
+        <button type="button" data-tab="extras" class="shop-tab bg-slate-900 border-2 border-white/10 text-slate-300 font-game font-bold text-xs sm:text-sm py-2 rounded-xl">
+          ⚡ Upgrades
+        </button>
+      </div>
+
+      <!-- Shop Item List -->
+      <div id="shopItemsList" class="flex-1 overflow-y-auto space-y-2.5 pr-1"></div>
+
+      <!-- Prominent Return Button -->
+      <button id="closeShopBtn" type="button" class="mt-4 btn-arcade w-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-game font-bold text-base sm:text-lg py-3 rounded-2xl">
+        ✔ FERTIG / ZURÜCK
+      </button>
+    </div>
+  </div>
+
+  <!-- VOCABULARY REFERENCE MODAL -->
+  <div id="vocabListModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-md">
+    <div class="card-glass rounded-3xl max-w-xl w-full max-h-[85vh] flex flex-col p-5 sm:p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-white/15">
+        <h3 class="font-game text-xl sm:text-2xl font-bold text-white">📖 Vokabelliste (79 Wörter)</h3>
+        <button id="closeVocabListBtn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-white/15 w-9 h-9 rounded-xl font-bold">
+          ✕
+        </button>
+      </div>
+      <div id="vocabReferenceContent" class="flex-1 overflow-y-auto divide-y divide-white/10 my-2 pr-1 text-xs sm:text-sm"></div>
+      <button id="closeVocabListBottomBtn" type="button" class="mt-2 btn-arcade w-full bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-game font-bold py-2.5 rounded-2xl">
+        Schließen
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /**
+       * ======================================================================
+       * 1. ALL 79 VOCABULARY ITEMS FROM BROTHER'S BOOK PAGES (C'est parti! & Unité 1)
+       * ======================================================================
+       */
+      const VOCAB_LIST = [
+        // Kategorie 1: "cestparti" - C'est parti! & Module 1 (1–42)
+        { id: 1,  cat: "cestparti", fr: "moi", de: "ich (betonte Form)" },
+        { id: 2,  cat: "cestparti", fr: "j'aime", de: "ich mag" },
+        { id: 3,  cat: "cestparti", fr: "je n'aime pas", de: "ich mag ... nicht / keine" },
+        { id: 4,  cat: "cestparti", fr: "mais", de: "aber" },
+        { id: 5,  cat: "cestparti", fr: "les jeux vidéo", de: "die Videospiele" },
+        { id: 6,  cat: "cestparti", fr: "le shopping", de: "das Einkaufen, das Shoppen" },
+        { id: 7,  cat: "cestparti", fr: "le sport", de: "der Sport" },
+        { id: 8,  cat: "cestparti", fr: "la musique", de: "die Musik" },
+        { id: 9,  cat: "cestparti", fr: "la nature", de: "die Natur" },
+        { id: 10, cat: "cestparti", fr: "le chocolat", de: "die Schokolade" },
+        { id: 11, cat: "cestparti", fr: "les spaghettis", de: "die Spaghetti" },
+        { id: 12, cat: "cestparti", fr: "la pizza", de: "die Pizza" },
+        { id: 13, cat: "cestparti", fr: "les tomates", de: "die Tomaten" },
+        { id: 14, cat: "cestparti", fr: "la salade", de: "der Salat" },
+        { id: 15, cat: "cestparti", fr: "jaune", de: "gelb" },
+        { id: 16, cat: "cestparti", fr: "rouge", de: "rot" },
+        { id: 17, cat: "cestparti", fr: "bleu", de: "blau" },
+        { id: 18, cat: "cestparti", fr: "vert", de: "grün" },
+        { id: 19, cat: "cestparti", fr: "noir", de: "schwarz" },
+        { id: 20, cat: "cestparti", fr: "les chats", de: "die Katzen" },
+        { id: 21, cat: "cestparti", fr: "les chiens", de: "die Hunde" },
+        { id: 22, cat: "cestparti", fr: "les rats", de: "die Ratten" },
+        { id: 23, cat: "cestparti", fr: "les poissons", de: "die Fische" },
+        { id: 24, cat: "cestparti", fr: "les tortues", de: "die Schildkröten" },
+        { id: 25, cat: "cestparti", fr: "Tu aimes... ?", de: "Magst du ...?" },
+        { id: 26, cat: "cestparti", fr: "oui", de: "ja" },
+        { id: 27, cat: "cestparti", fr: "non", de: "nein" },
+        { id: 28, cat: "cestparti", fr: "ou", de: "oder" },
+        { id: 29, cat: "cestparti", fr: "en cours", de: "im Unterricht" },
+        { id: 30, cat: "cestparti", fr: "le français", de: "Französisch, die französische Sprache" },
+        { id: 31, cat: "cestparti", fr: "Qu'est-ce que c'est ?", de: "Was ist das?" },
+        { id: 32, cat: "cestparti", fr: "un alphabet", de: "ein Alphabet" },
+        { id: 33, cat: "cestparti", fr: "C'est terminé !", de: "Das war's! / Es ist beendet!" },
+        { id: 34, cat: "cestparti", fr: "Comment on dit... ?", de: "Wie sagt man ...?" },
+        { id: 35, cat: "cestparti", fr: "On dit...", de: "Man sagt ..." },
+        { id: 36, cat: "cestparti", fr: "Comment on écrit... ?", de: "Wie schreibt man ...?" },
+        { id: 37, cat: "cestparti", fr: "On écrit...", de: "Man schreibt ..." },
+        { id: 38, cat: "cestparti", fr: "en français / en allemand", de: "auf Französisch / Deutsch" },
+        { id: 39, cat: "cestparti", fr: "l'allemand", de: "Deutsch, die deutsche Sprache" },
+        { id: 40, cat: "cestparti", fr: "le cahier", de: "das Heft" },
+        { id: 41, cat: "cestparti", fr: "le stylo", de: "der Stift, der Kugelschreiber" },
+        { id: 42, cat: "cestparti", fr: "la feuille", de: "das Blatt" },
+
+        // Kategorie 2: "unite1" - Unité 1 & Volet 1, S. 179–180 (43–79)
+        { id: 43, cat: "unite1", fr: "la ville", de: "die Stadt" },
+        { id: 44, cat: "unite1", fr: "le cinéma", de: "das Kino" },
+        { id: 45, cat: "unite1", fr: "le parc", de: "der Park" },
+        { id: 46, cat: "unite1", fr: "le théâtre", de: "das Theater" },
+        { id: 47, cat: "unite1", fr: "le café", de: "das Café / der Kaffee" },
+        { id: 48, cat: "unite1", fr: "le restaurant", de: "das Restaurant" },
+        { id: 49, cat: "unite1", fr: "l'hôtel", de: "das Hotel" },
+        { id: 50, cat: "unite1", fr: "le musée", de: "das Museum" },
+        { id: 51, cat: "unite1", fr: "le métro", de: "die U-Bahn, die Metro" },
+        { id: 52, cat: "unite1", fr: "la tour", de: "der Turm" },
+        { id: 53, cat: "unite1", fr: "le supermarché", de: "der Supermarkt" },
+        { id: 54, cat: "unite1", fr: "le collège", de: "die Schule" },
+        { id: 55, cat: "unite1", fr: "le stade", de: "das Stadion" },
+        { id: 56, cat: "unite1", fr: "pardon", de: "Verzeihung, Entschuldigung" },
+        { id: 57, cat: "unite1", fr: "Où est... ?", de: "Wo ist ...?" },
+        { id: 58, cat: "unite1", fr: "Où... ?", de: "Wo ...?, Wohin ...?" },
+        { id: 59, cat: "unite1", fr: "merci", de: "danke" },
+        { id: 60, cat: "unite1", fr: "Tu t'appelles comment ?", de: "Wie heißt du?" },
+        { id: 61, cat: "unite1", fr: "Je m'appelle...", de: "Ich heiße ..." },
+        { id: 62, cat: "unite1", fr: "c'est", de: "das ist" },
+        { id: 63, cat: "unite1", fr: "ce sont", de: "das sind" },
+        { id: 64, cat: "unite1", fr: "C'est qui ?", de: "Wer ist das?" },
+        { id: 65, cat: "unite1", fr: "moi, c'est...", de: "ich heiße ... / das bin ich" },
+        { id: 66, cat: "unite1", fr: "Comment... ?", de: "Wie ...?" },
+        { id: 67, cat: "unite1", fr: "voilà", de: "hier ist, hier sind" },
+        { id: 68, cat: "unite1", fr: "la fille", de: "das Mädchen" },
+        { id: 69, cat: "unite1", fr: "le garçon", de: "der Junge" },
+        { id: 70, cat: "unite1", fr: "l'ami / l'amie", de: "der/die Freund/in" },
+        { id: 71, cat: "unite1", fr: "de", de: "von" },
+        { id: 72, cat: "unite1", fr: "mon ami / mon amie", de: "mein/e Freund/in" },
+        { id: 73, cat: "unite1", fr: "il / elle s'appelle", de: "er/sie heißt" },
+        { id: 74, cat: "unite1", fr: "avec", de: "mit" },
+        { id: 75, cat: "unite1", fr: "d'accord", de: "einverstanden, okay" },
+        { id: 76, cat: "unite1", fr: "Je ne sais pas.", de: "Ich weiß es nicht." },
+        { id: 77, cat: "unite1", fr: "ici", de: "hier" },
+        { id: 78, cat: "unite1", fr: "depuis", de: "seit, seitdem" },
+        { id: 79, cat: "unite1", fr: "samedi", de: "Samstag, am Samstag" }
+      ];
+
+      /**
+       * ======================================================================
+       * 2. SHOP DATA & SEPARATE BROTHER STORAGE KEY
+       * ======================================================================
+       */
+      const SHOP_SKINS = [
+        {
+          id: 'paris',
+          name: 'Paris Runner',
+          desc: 'Klassischer roter Hoodie & blaue Jeans',
+          price: 0,
+          icon: '🧥',
+          colors: { hoodie: 0xdc2626, stripe: 0xffffff, pants: 0x1d4ed8, cap: 0xdc2626, shoe: 0xf59e0b, emissive: 0x000000 }
+        },
+        {
+          id: 'cyber',
+          name: 'Cyber Neon',
+          desc: 'Leuchtender Cyan/Magenta Zukunfts-Anzug',
+          price: 120,
+          icon: '🤖',
+          colors: { hoodie: 0x06b6d4, stripe: 0xe879f9, pants: 0x0f172a, cap: 0x22d3ee, shoe: 0xf0abfc, emissive: 0x0891b2 }
+        },
+        {
+          id: 'gold',
+          name: 'Gold Champion',
+          desc: 'Metallisch-goldene Champion-Jacke',
+          price: 250,
+          icon: '👑',
+          colors: { hoodie: 0xfacc15, stripe: 0xffffff, pants: 0x1e293b, cap: 0xfde047, shoe: 0xfef08a, emissive: 0xb45309 }
+        },
+        {
+          id: 'ninja',
+          name: 'Shadow Ninja',
+          desc: 'Schwarzes Ninja-Outfit mit rotem Akzent',
+          price: 400,
+          icon: '🥷',
+          colors: { hoodie: 0x0f172a, stripe: 0xef4444, pants: 0x020617, cap: 0x111827, shoe: 0xdc2626, emissive: 0x7f1d1d }
+        }
+      ];
+
+      const SHOP_BOARDS = [
+        {
+          id: 'classic',
+          name: 'Classic Street',
+          desc: 'Blau-weißes Hoverboard (12s Crash-Schutz)',
+          price: 0,
+          icon: '🛹',
+          bonus: 1.0,
+          colors: { deck: 0x0284c7, stripe: 0xffffff, glow: 0x38bdf8 }
+        },
+        {
+          id: 'inferno',
+          name: 'Inferno Flame',
+          desc: 'Feurig leuchtendes Board mit Flammen-Glow',
+          price: 150,
+          icon: '🔥',
+          bonus: 1.0,
+          colors: { deck: 0xdc2626, stripe: 0xfacc15, glow: 0xf97316 }
+        },
+        {
+          id: 'electro',
+          name: 'Electro Volt',
+          desc: 'Blitz-Board (+10 % Punkte beim Surfen)',
+          price: 300,
+          icon: '⚡',
+          bonus: 1.10,
+          colors: { deck: 0x0ea5e9, stripe: 0xfde047, glow: 0xfacc15 }
+        },
+        {
+          id: 'eiffel',
+          name: 'Tour Eiffel Gold',
+          desc: 'Royales Gold-Board (+15 % Punkte beim Surfen)',
+          price: 500,
+          icon: '✨',
+          bonus: 1.15,
+          colors: { deck: 0xeab308, stripe: 0xffffff, glow: 0xfef08a }
+        }
+      ];
+
+      const SAVE_KEY = 'vocab_surfers_3d_bruder_v1';
+      const saveData = {
+        coins: 0,
+        highscore: 0,
+        boardCount: 3,
+        unlockedSkins: ['paris'],
+        equippedSkin: 'paris',
+        unlockedBoards: ['classic'],
+        equippedBoard: 'classic',
+        extraLives: 0,
+        startBoost: false,
+        muted: false
+      };
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return;
+          const d = JSON.parse(raw);
+          if (typeof d.coins === 'number') saveData.coins = Math.max(0, d.coins);
+          if (typeof d.highscore === 'number') saveData.highscore = Math.max(0, d.highscore);
+          if (typeof d.boardCount === 'number') saveData.boardCount = Math.max(0, d.boardCount);
+          if (Array.isArray(d.unlockedSkins)) saveData.unlockedSkins = d.unlockedSkins;
+          if (d.equippedSkin) saveData.equippedSkin = d.equippedSkin;
+          if (Array.isArray(d.unlockedBoards)) saveData.unlockedBoards = d.unlockedBoards;
+          if (d.equippedBoard) saveData.equippedBoard = d.equippedBoard;
+          if (typeof d.extraLives === 'number') saveData.extraLives = Math.min(3, Math.max(0, d.extraLives));
+          if (typeof d.startBoost === 'boolean') saveData.startBoost = d.startBoost;
+          if (typeof d.muted === 'boolean') saveData.muted = d.muted;
+        } catch (err) {}
+      }
+
+      function persistSave() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+        } catch (err) {}
+        updateMenuBadges();
+      }
+
+      function updateMenuBadges() {
+        document.getElementById('menuCoinsBadge').textContent = saveData.coins;
+        document.getElementById('menuBoardsBadge').textContent = saveData.boardCount;
+        document.getElementById('menuLivesBadge').textContent = saveData.extraLives;
+        document.getElementById('menuHighscoreText').textContent = saveData.highscore;
+        document.getElementById('shopCoinsDisplay').textContent = saveData.coins;
+        document.getElementById('shopBoardsDisplay').textContent = saveData.boardCount;
+        document.getElementById('hudBoardStock').textContent = saveData.boardCount;
+        document.getElementById('btnBoardCount').textContent = saveData.boardCount;
+
+        const muteIcon = saveData.muted ? '🔇' : '🔊';
+        document.getElementById('muteBtnMenu').textContent = muteIcon;
+        document.getElementById('muteBtnHud').textContent = muteIcon;
+      }
+
+      loadSave();
+
+      /**
+       * ======================================================================
+       * 3. PROCEDURAL WEB AUDIO SOUND FX (With Mute Toggle)
+       * ======================================================================
+       */
+      class SoundFX {
+        constructor() {
+          this.ctx = null;
+        }
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+        tone(freq, type, dur, vol, endFreq) {
+          if (saveData.muted || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + dur);
+          } catch (e) {}
+        }
+        lane() { this.tone(350, 'sine', 0.08, 0.12, 490); }
+        jump() { this.tone(260, 'triangle', 0.16, 0.15, 580); }
+        slide() { this.tone(220, 'sawtooth', 0.14, 0.10, 110); }
+        coin() {
+          this.tone(920, 'sine', 0.08, 0.13);
+          setTimeout(() => this.tone(1380, 'sine', 0.11, 0.13), 45);
+        }
+        boardIgnite() {
+          this.tone(280, 'sawtooth', 0.14, 0.14, 620);
+          setTimeout(() => this.tone(540, 'triangle', 0.18, 0.16, 860), 70);
+        }
+        mysteryBox() {
+          this.tone(523, 'sine', 0.09, 0.16);
+          setTimeout(() => this.tone(659, 'sine', 0.09, 0.16), 60);
+          setTimeout(() => this.tone(784, 'sine', 0.09, 0.16), 120);
+          setTimeout(() => this.tone(1046, 'triangle', 0.22, 0.2), 180);
+        }
+        powerup() {
+          this.tone(440, 'triangle', 0.1, 0.15);
+          setTimeout(() => this.tone(660, 'triangle', 0.1, 0.15), 70);
+          setTimeout(() => this.tone(880, 'triangle', 0.18, 0.18), 140);
+        }
+        correct(combo) {
+          const boost = Math.min(1.4, 1 + (combo - 1) * 0.05);
+          this.tone(523 * boost, 'triangle', 0.11, 0.17);
+          setTimeout(() => this.tone(659 * boost, 'triangle', 0.11, 0.17), 65);
+          setTimeout(() => this.tone(784 * boost, 'triangle', 0.13, 0.19), 130);
+          setTimeout(() => this.tone(1046 * boost, 'triangle', 0.24, 0.21), 195);
+        }
+        wrong() {
+          this.tone(190, 'sawtooth', 0.18, 0.18, 140);
+          setTimeout(() => this.tone(145, 'sawtooth', 0.24, 0.18, 105), 110);
+        }
+        crash() { this.tone(165, 'sawtooth', 0.34, 0.22, 58); }
+      }
+      const sfx = new SoundFX();
+
+      function toggleMute() {
+        sfx.init();
+        saveData.muted = !saveData.muted;
+        persistSave();
+      }
+      document.getElementById('muteBtnMenu').addEventListener('click', toggleMute);
+      document.getElementById('muteBtnHud').addEventListener('click', toggleMute);
+
+      /**
+       * ======================================================================
+       * 4. THREE.JS 3D SCENE, PARIS METRO WORLD & ANIMATED RUNNER
+       * ======================================================================
+       */
+      const canvas = document.getElementById('gameCanvas');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1e293b);
+      scene.fog = new THREE.FogExp2(0x1e293b, 0.0085);
+
+      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 220);
+      camera.position.set(0, 4.6, 8.2);
+      camera.lookAt(0, 1.8, -14);
+
+      const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x334155, 1.08);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfef3c7, 1.15);
+      dirLight.position.set(16, 28, 14);
+      scene.add(dirLight);
+
+      const LANE_WIDTH = 3.1;
+      const LANES_X = [-LANE_WIDTH, 0, LANE_WIDTH];
+
+      // Ground & 3 Railroad Tracks
+      const groundMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(80, 260),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+      );
+      groundMesh.rotation.x = -Math.PI / 2;
+      groundMesh.position.z = -90;
+      scene.add(groundMesh);
+
+      const trackBed = new THREE.Mesh(
+        new THREE.BoxGeometry(11.6, 0.16, 260),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.95 })
+      );
+      trackBed.position.set(0, 0.02, -90);
+      scene.add(trackBed);
+
+      const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.75, roughness: 0.25 });
+      LANES_X.forEach((lx) => {
+        [-0.58, 0.58].forEach((offset) => {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, 260), railMat);
+          rail.position.set(lx + offset, 0.14, -90);
+          scene.add(rail);
+        });
+      });
+
+      // Scrolling Wooden Ties, Catenary Arches & Haussmann Buildings
+      const scrollProps = [];
+      const tieMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.85 });
+      for (let z = 12; z > -190; z -= 2.4) {
+        const tieRow = new THREE.Group();
+        tieRow.position.z = z;
+        LANES_X.forEach((lx) => {
+          const tie = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.08, 0.34), tieMat);
+          tie.position.set(lx, 0.09, 0);
+          tieRow.add(tie);
+        });
+        scene.add(tieRow);
+        scrollProps.push({ mesh: tieRow, span: 202 });
+      }
+
+      const archMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.4 });
+      for (let z = 0; z > -196; z -= 28) {
+        const arch = new THREE.Group();
+        [-6.1, 6.1].forEach((px) => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.26, 6.6, 0.26), archMat);
+          post.position.set(px, 3.3, 0);
+          arch.add(post);
+        });
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(12.5, 0.24, 0.24), archMat);
+        beam.position.set(0, 6.5, 0);
+        arch.add(beam);
+        arch.position.z = z;
+        scene.add(arch);
+        scrollProps.push({ mesh: arch, span: 196 });
+      }
+
+      const buildingColors = [0x334155, 0x475569, 0x3b4252, 0x2e3440];
+      for (let z = 10; z > -190; z -= 14) {
+        [-1, 1].forEach((side) => {
+          const bGroup = new THREE.Group();
+          const h = 11 + Math.abs(Math.sin(z * side)) * 10;
+          const bMat = new THREE.MeshStandardMaterial({
+            color: buildingColors[Math.abs(Math.round(z + side)) % buildingColors.length],
+            roughness: 0.75
+          });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(7.5, h, 11.5), bMat);
+          body.position.set(side * 11.4, h / 2, 0);
+          bGroup.add(body);
+
+          const roof = new THREE.Mesh(
+            new THREE.BoxGeometry(7.8, 1.8, 11.8),
+            new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
+          );
+          roof.position.set(side * 11.4, h + 0.9, 0);
+          bGroup.add(roof);
+
+          const winMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+          for (let wy = 3; wy < h - 1.5; wy += 3.2) {
+            for (let wz = -3.2; wz <= 3.2; wz += 3.2) {
+              const win = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.5), winMat);
+              win.position.set(side * 7.62, wy, wz);
+              win.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
+              bGroup.add(win);
+            }
+          }
+
+          bGroup.position.z = z;
+          scene.add(bGroup);
+          scrollProps.push({ mesh: bGroup, span: 200 });
+        });
+      }
+
+      // Glowing Eiffel Tower in Background
+      const eiffelGroup = new THREE.Group();
+      const towerMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.34 });
+      const towerBase = new THREE.Mesh(new THREE.ConeGeometry(8.5, 27, 4), towerMat);
+      towerBase.position.y = 13.5;
+      towerBase.rotation.y = Math.PI / 4;
+      eiffelGroup.add(towerBase);
+      const towerTop = new THREE.Mesh(new THREE.ConeGeometry(2.7, 29, 4), towerMat);
+      towerTop.position.y = 37;
+      towerTop.rotation.y = Math.PI / 4;
+      eiffelGroup.add(towerTop);
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      beacon.position.y = 51.5;
+      eiffelGroup.add(beacon);
+      eiffelGroup.position.set(0, 0, -175);
+      scene.add(eiffelGroup);
+
+      // 3D Runner Character
+      const playerRoot = new THREE.Group();
+      scene.add(playerRoot);
+      const playerVisual = new THREE.Group();
+      playerRoot.add(playerVisual);
+
+      const hoodieMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
+      const stripeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.65 });
+      const capMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.5 });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.92, 0.46), hoodieMat);
+      torso.position.y = 1.25;
+      playerVisual.add(torso);
+
+      const torsoStripe = new THREE.Mesh(new THREE.BoxGeometry(0.79, 0.2, 0.48), stripeMat);
+      torsoStripe.position.y = 1.28;
+      playerVisual.add(torsoStripe);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), skinMat);
+      head.position.y = 1.98;
+      playerVisual.add(head);
+
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), capMat);
+      cap.position.y = 2.02;
+      playerVisual.add(cap);
+
+      function makeLimb(w, h, d, mat, pivotOffsetY) {
+        const pivot = new THREE.Group();
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        mesh.position.y = pivotOffsetY;
+        pivot.add(mesh);
+        return pivot;
+      }
+
+      const leftArm = makeLimb(0.22, 0.72, 0.22, hoodieMat, -0.32);
+      leftArm.position.set(-0.52, 1.62, 0);
+      playerVisual.add(leftArm);
+
+      const rightArm = makeLimb(0.22, 0.72, 0.22, hoodieMat, -0.32);
+      rightArm.position.set(0.52, 1.62, 0);
+      playerVisual.add(rightArm);
+
+      const leftLeg = makeLimb(0.26, 0.76, 0.28, pantsMat, -0.36);
+      leftLeg.position.set(-0.21, 0.76, 0);
+      const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.17, 0.44), shoeMat);
+      leftShoe.position.set(0, -0.7, -0.06);
+      leftLeg.add(leftShoe);
+      playerVisual.add(leftLeg);
+
+      const rightLeg = makeLimb(0.26, 0.76, 0.28, pantsMat, -0.36);
+      rightLeg.position.set(0.21, 0.76, 0);
+      const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.17, 0.44), shoeMat);
+      rightShoe.position.set(0, -0.7, -0.06);
+      rightLeg.add(rightShoe);
+      playerVisual.add(rightLeg);
+
+      // 3D Hoverboard under feet + Neon Trail
+      const hoverboardMesh = new THREE.Group();
+      hoverboardMesh.visible = false;
+      hoverboardMesh.position.y = 0.12;
+      const boardDeckMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.3, metalness: 0.4 });
+      const boardStripeMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+      const boardGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+      hoverboardMesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.12, 2.08), boardDeckMat));
+      hoverboardMesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.13, 2.1), boardStripeMat));
+      [-0.76, 0.76].forEach((bz) => {
+        const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 0.08, 16), boardGlowMat);
+        glow.position.set(0, -0.06, bz);
+        hoverboardMesh.add(glow);
+      });
+      const neonTrail = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.75, 2.6),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+      );
+      neonTrail.rotation.x = -Math.PI / 2;
+      neonTrail.position.set(0, -0.04, 2.2);
+      hoverboardMesh.add(neonTrail);
+      playerVisual.add(hoverboardMesh);
+
+      function applyEquippedSkinAndBoard() {
+        const skin = SHOP_SKINS.find((s) => s.id === saveData.equippedSkin) || SHOP_SKINS[0];
+        hoodieMat.color.setHex(skin.colors.hoodie);
+        hoodieMat.emissive.setHex(skin.colors.emissive);
+        hoodieMat.emissiveIntensity = skin.colors.emissive ? 0.35 : 0;
+        stripeMat.color.setHex(skin.colors.stripe);
+        pantsMat.color.setHex(skin.colors.pants);
+        capMat.color.setHex(skin.colors.cap);
+        shoeMat.color.setHex(skin.colors.shoe);
+
+        const board = SHOP_BOARDS.find((b) => b.id === saveData.equippedBoard) || SHOP_BOARDS[0];
+        boardDeckMat.color.setHex(board.colors.deck);
+        boardDeckMat.emissive.setHex(board.colors.glow);
+        boardDeckMat.emissiveIntensity = 0.25;
+        boardStripeMat.color.setHex(board.colors.stripe);
+        boardGlowMat.color.setHex(board.colors.glow);
+        neonTrail.material.color.setHex(board.colors.glow);
+      }
+
+      applyEquippedSkinAndBoard();
+      updateMenuBadges();
+
+      /**
+       * ======================================================================
+       * 5. 3D ENTITY BUILDERS (Metro Trains, Ramps, Barriers, Mystery Box, Gates)
+       * ======================================================================
+       */
+      const activeWorldGroup = new THREE.Group();
+      scene.add(activeWorldGroup);
+
+      function buildMetroTrain(hasRamp) {
+        const group = new THREE.Group();
+        const length = 14.5;
+        const height = 2.75;
+
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(2.35, height, length),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.2 })
+        );
+        body.position.y = height / 2 + 0.15;
+        group.add(body);
+
+        const stripe1 = new THREE.Mesh(
+          new THREE.BoxGeometry(2.39, 0.45, length + 0.04),
+          new THREE.MeshStandardMaterial({ color: 0x0d9488 })
+        );
+        stripe1.position.y = 1.45;
+        group.add(stripe1);
+
+        const frontGlass = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.9, 1.05),
+          new THREE.MeshBasicMaterial({ color: 0x0f172a })
+        );
+        frontGlass.position.set(0, 2.05, length / 2 + 0.02);
+        group.add(frontGlass);
+
+        [-0.72, 0.72].forEach((hx) => {
+          const light = new THREE.Mesh(
+            new THREE.CircleGeometry(0.18, 12),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a })
+          );
+          light.position.set(hx, 0.72, length / 2 + 0.03);
+          group.add(light);
+        });
+
+        if (hasRamp) {
+          const rampLen = 4.6;
+          const rampPivot = new THREE.Group();
+          rampPivot.position.set(0, 0.15, length / 2);
+
+          const rampMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(2.25, 0.22, rampLen),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 })
+          );
+          const angle = Math.atan2(height, rampLen);
+          rampMesh.rotation.x = angle;
+          rampMesh.position.set(0, height / 2, rampLen / 2);
+          rampPivot.add(rampMesh);
+
+          for (let i = 0; i < 4; i++) {
+            const bar = new THREE.Mesh(
+              new THREE.BoxGeometry(2.28, 0.25, 0.28),
+              new THREE.MeshBasicMaterial({ color: 0x0f172a })
+            );
+            bar.rotation.x = angle;
+            const frac = (i + 0.5) / 4;
+            bar.position.set(0, height * (1 - frac) + 0.04, rampLen * frac);
+            rampPivot.add(bar);
+          }
+          group.add(rampPivot);
+        }
+
+        return { group, length, roofY: height + 0.15, hasRamp, rampLen: hasRamp ? 4.6 : 0 };
+      }
+
+      function buildBarrier(kind) {
+        const group = new THREE.Group();
+        const postMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.5 });
+
+        if (kind === 'low') {
+          [-1.05, 1.05].forEach((px) => {
+            const p = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.15, 0.16), postMat);
+            p.position.set(px, 0.58, 0);
+            group.add(p);
+          });
+          const board = new THREE.Mesh(
+            new THREE.BoxGeometry(2.35, 0.55, 0.18),
+            new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 })
+          );
+          board.position.y = 0.82;
+          group.add(board);
+        } else {
+          [-1.12, 1.12].forEach((px) => {
+            const p = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.85, 0.18), postMat);
+            p.position.set(px, 1.42, 0);
+            group.add(p);
+          });
+          const topBoard = new THREE.Mesh(
+            new THREE.BoxGeometry(2.45, 1.35, 0.22),
+            new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.35 })
+          );
+          topBoard.position.y = 2.15;
+          group.add(topBoard);
+        }
+        return group;
+      }
+
+      function createGateSignTexture(text, laneIdx) {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 512;
+        const g = c.getContext('2d');
+
+        g.fillStyle = '#040814';
+        g.beginPath();
+        g.roundRect(12, 12, 1000, 488, 42);
+        g.fill();
+
+        g.lineWidth = 18;
+        g.strokeStyle = '#38bdf8';
+        g.stroke();
+
+        const badges = ['⬅️ LINKS', '⬆️ MITTE', 'RECHTS ➡️'];
+        g.fillStyle = '#0284c7';
+        g.beginPath();
+        g.roundRect(352, 34, 320, 54, 24);
+        g.fill();
+
+        g.fillStyle = '#fde047';
+        g.font = '900 32px Inter, sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(badges[laneIdx + 1], 512, 62);
+
+        let fontSize = 90;
+        g.font = `700 ${fontSize}px Fredoka, Inter, sans-serif`;
+        const words = text.split(' ');
+        const longest = words.reduce((a, b) => (a.length > b.length ? a : b), '');
+        while (g.measureText(longest).width > 900 && fontSize > 44) {
+          fontSize -= 3;
+          g.font = `700 ${fontSize}px Fredoka, Inter, sans-serif`;
+        }
+
+        const lines = [];
+        let line = words[0] || '';
+        for (let i = 1; i < words.length; i++) {
+          const test = line + ' ' + words[i];
+          if (g.measureText(test).width <= 900) {
+            line = test;
+          } else {
+            lines.push(line);
+            line = words[i];
+          }
+        }
+        lines.push(line);
+
+        const lineHeight = fontSize * 1.15;
+        const startY = 288 - ((lines.length - 1) * lineHeight) / 2;
+        lines.forEach((l, idx) => {
+          const y = startY + idx * lineHeight;
+          g.lineJoin = 'round';
+          g.lineWidth = 14;
+          g.strokeStyle = '#000000';
+          g.strokeText(l, 512, y);
+          g.fillStyle = '#ffffff';
+          g.fillText(l, 512, y);
+        });
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function createGatePortal(text, laneIdx) {
+        const group = new THREE.Group();
+        const pillarMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.85
+        });
+
+        [-1.38, 1.38].forEach((px) => {
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.2, 4.7, 0.2), pillarMat);
+          pillar.position.set(px, 2.35, 0);
+          group.add(pillar);
+        });
+
+        const curtain = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.6, 3.6),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.2, side: THREE.DoubleSide })
+        );
+        curtain.position.set(0, 1.8, 0);
+        group.add(curtain);
+
+        const tex = createGateSignTexture(text, laneIdx);
+        const sign = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.05, 2.2),
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true })
+        );
+        sign.position.set(0, 3.55, 0.15);
+        group.add(sign);
+
+        return { group, tex };
+      }
+
+      function buildCoinMesh() {
+        return new THREE.Mesh(
+          new THREE.TorusGeometry(0.42, 0.16, 10, 20),
+          new THREE.MeshStandardMaterial({
+            color: 0xfacc15,
+            emissive: 0xb45309,
+            emissiveIntensity: 0.35,
+            metalness: 0.6,
+            roughness: 0.25
+          })
+        );
+      }
+
+      function buildPowerupMesh(kind) {
+        if (kind === 'mystery') {
+          const box = new THREE.Group();
+          const cube = new THREE.Mesh(
+            new THREE.BoxGeometry(0.88, 0.88, 0.88),
+            new THREE.MeshStandardMaterial({
+              color: 0xa855f7,
+              emissive: 0x7e22ce,
+              emissiveIntensity: 0.6,
+              roughness: 0.25
+            })
+          );
+          box.add(cube);
+          const ribbon1 = new THREE.Mesh(
+            new THREE.BoxGeometry(0.92, 0.18, 0.92),
+            new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+          );
+          box.add(ribbon1);
+          const ribbon2 = new THREE.Mesh(
+            new THREE.BoxGeometry(0.18, 0.92, 0.92),
+            new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+          );
+          box.add(ribbon2);
+          return box;
+        }
+        const color = kind === 'magnet' ? 0xf43f5e : 0x10b981;
+        return new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.55, 0),
+          new THREE.MeshStandardMaterial({
+            color,
+            emissive: color,
+            emissiveIntensity: 0.55,
+            roughness: 0.2
+          })
+        );
+      }
+
+      /**
+       * ======================================================================
+       * 6. GAME STATE & CORE LOOP
+       * ======================================================================
+       */
+      const gameState = {
+        status: 'menu', // 'menu' | 'playing' | 'paused' | 'gameover'
+        scope: 'all',
+        direction: 'mixed',
+        score: 0,
+        sessionCoins: 0,
+        lives: 3,
+        streak: 0,
+        maxStreak: 0,
+        gatesAnswered: 0,
+        gatesCorrect: 0,
+        missedMap: new Map(),
+        lastSessionMissed: [],
+        recentIds: [],
+        baseSpeed: 24.5,
+        timeScale: 1.0,
+        nextGateTimer: 4.0,
+        invulnTimer: 0,
+        shakeTimer: 0,
+        magnetTimer: 0,
+        sneakerTimer: 0,
+        boardTimer: 0,
+        trains: [],
+        barriers: [],
+        coins: [],
+        powerups: [],
+        gateSet: null,
+        player: {
+          lane: 0,
+          x: 0,
+          y: 0,
+          groundY: 0,
+          vy: 0,
+          isJumping: false,
+          slideTimer: 0,
+          runCycle: 0
+        }
+      };
+
+      const startScreen = document.getElementById('startScreen');
+      const pauseOverlay = document.getElementById('pauseOverlay');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const shopModal = document.getElementById('shopModal');
+      const vocabListModal = document.getElementById('vocabListModal');
+      const hud = document.getElementById('hud');
+      const mobileControls = document.getElementById('mobileControls');
+      const vocabBanner = document.getElementById('vocabBanner');
+      const vocabLaneCards = document.getElementById('vocabLaneCards');
+      const screenVignette = document.getElementById('screenVignette');
+      const feedbackContainer = document.getElementById('feedbackContainer');
+
+      function showToast(html, type) {
+        const el = document.createElement('div');
+        el.className = `toast-anim px-4 py-1.5 rounded-full font-bold text-xs sm:text-sm shadow-xl border ${
+          type === 'good'
+            ? 'bg-emerald-950/95 border-emerald-400 text-emerald-200'
+            : 'bg-rose-950/95 border-rose-400 text-rose-200'
+        }`;
+        el.innerHTML = html;
+        feedbackContainer.innerHTML = '';
+        feedbackContainer.appendChild(el);
+      }
+
+      function clearObstacles() {
+        gameState.trains.forEach((t) => activeWorldGroup.remove(t.mesh));
+        gameState.trains = [];
+        gameState.barriers.forEach((b) => activeWorldGroup.remove(b.mesh));
+        gameState.barriers = [];
+      }
+
+      function clearWorld() {
+        while (activeWorldGroup.children.length > 0) {
+          activeWorldGroup.remove(activeWorldGroup.children[0]);
+        }
+        if (gameState.gateSet && gameState.gateSet.textures) {
+          gameState.gateSet.textures.forEach((t) => t.dispose());
+        }
+        gameState.trains = [];
+        gameState.barriers = [];
+        gameState.coins = [];
+        gameState.powerups = [];
+        gameState.gateSet = null;
+      }
+
+      function getFilteredVocabPool() {
+        if (gameState.scope === 'cestparti') return VOCAB_LIST.filter((v) => v.cat === 'cestparti');
+        if (gameState.scope === 'unite1') return VOCAB_LIST.filter((v) => v.cat === 'unite1');
+        if (gameState.scope === 'mistakes' && gameState.lastSessionMissed.length > 0) {
+          return gameState.lastSessionMissed;
+        }
+        return VOCAB_LIST;
+      }
+
+      function spawnParcoursWave(zStart) {
+        const lanes = [-1, 0, 1];
+        for (let i = lanes.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
+        }
+
+        const trainLane = lanes[0];
+        const hasRamp = Math.random() < 0.58;
+        const trainData = buildMetroTrain(hasRamp);
+        trainData.group.position.set(trainLane * LANE_WIDTH, 0, zStart);
+        activeWorldGroup.add(trainData.group);
+        gameState.trains.push({
+          mesh: trainData.group,
+          lane: trainLane,
+          length: trainData.length,
+          roofY: trainData.roofY,
+          hasRamp: trainData.hasRamp,
+          rampLen: trainData.rampLen,
+          hit: false
+        });
+
+        for (let c = -4; c <= 4; c += 2.6) {
+          const coin = buildCoinMesh();
+          coin.position.set(trainLane * LANE_WIDTH, trainData.roofY + 0.85, zStart + c);
+          activeWorldGroup.add(coin);
+          gameState.coins.push({ mesh: coin, lane: trainLane, collected: false });
+        }
+
+        const barrierLane = lanes[1];
+        const kind = Math.random() < 0.5 ? 'low' : 'high';
+        const barrierMesh = buildBarrier(kind);
+        barrierMesh.position.set(barrierLane * LANE_WIDTH, 0, zStart - 2);
+        activeWorldGroup.add(barrierMesh);
+        gameState.barriers.push({
+          mesh: barrierMesh,
+          lane: barrierLane,
+          kind,
+          hit: false
+        });
+
+        const freeLane = lanes[2];
+        for (let c = -3; c <= 3; c += 3) {
+          const coin = buildCoinMesh();
+          coin.position.set(freeLane * LANE_WIDTH, 0.9, zStart + c);
+          activeWorldGroup.add(coin);
+          gameState.coins.push({ mesh: coin, lane: freeLane, collected: false });
+        }
+
+        if (Math.random() < 0.34) {
+          const roll = Math.random();
+          const pKind = roll < 0.34 ? 'mystery' : roll < 0.67 ? 'magnet' : 'sneaker';
+          const pMesh = buildPowerupMesh(pKind);
+          pMesh.position.set(freeLane * LANE_WIDTH, 1.15, zStart - 7);
+          activeWorldGroup.add(pMesh);
+          gameState.powerups.push({ mesh: pMesh, kind: pKind, collected: false });
+        }
+      }
+
+      function spawnVocabGate() {
+        // Immediately clear all trains and barriers so all 3 vocab gates are 100% unobstructed
+        clearObstacles();
+
+        const pool = getFilteredVocabPool();
+        let candidates = pool.filter((v) => !gameState.recentIds.includes(v.id));
+        if (candidates.length === 0) candidates = pool;
+
+        const target = candidates[Math.floor(Math.random() * candidates.length)];
+        gameState.recentIds.push(target.id);
+        if (gameState.recentIds.length > Math.min(12, Math.floor(pool.length * 0.6))) {
+          gameState.recentIds.shift();
+        }
+
+        let dir = gameState.direction;
+        if (dir === 'mixed') {
+          dir = Math.random() < 0.5 ? 'de-fr' : 'fr-de';
+        }
+
+        const promptText = dir === 'de-fr' ? target.de : target.fr;
+        const correctText = dir === 'de-fr' ? target.fr : target.de;
+
+        const others = VOCAB_LIST.filter((v) => v.id !== target.id);
+        for (let i = others.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [others[i], others[j]] = [others[j], others[i]];
+        }
+        const d1 = dir === 'de-fr' ? others[0].fr : others[0].de;
+        const d2 = dir === 'de-fr' ? others[1].fr : others[1].de;
+
+        const options = [
+          { text: correctText, isCorrect: true },
+          { text: d1, isCorrect: false },
+          { text: d2, isCorrect: false }
+        ];
+        for (let i = options.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [options[i], options[j]] = [options[j], options[i]];
+        }
+
+        const startZ = -32;
+        const gateGroup = new THREE.Group();
+        gateGroup.position.set(0, 0, startZ);
+        activeWorldGroup.add(gateGroup);
+
+        const textures = [];
+        options.forEach((opt, idx) => {
+          const lane = idx - 1;
+          opt.lane = lane;
+          const portal = createGatePortal(opt.text, lane);
+          portal.group.position.set(lane * LANE_WIDTH, 0, 0);
+          gateGroup.add(portal.group);
+          textures.push(portal.tex);
+        });
+
+        gameState.gateSet = {
+          vocab: target,
+          correctText,
+          options,
+          mesh: gateGroup,
+          textures,
+          startZ,
+          duration: 3.5,
+          elapsed: 0,
+          resolved: false
+        };
+
+        document.getElementById('vocabDirBadge').textContent =
+          dir === 'de-fr' ? 'DEUTSCH → FRANZÖSISCH' : 'FRANZÖSISCH → DEUTSCH';
+        document.getElementById('vocabPromptText').textContent = promptText;
+        document.getElementById('gateTimerText').textContent = '3.5s';
+        document.getElementById('gateTimerBar').style.width = '100%';
+        vocabBanner.classList.remove('hidden');
+
+        const cardButtons = document.querySelectorAll('.lane-choice-card');
+        cardButtons.forEach((btn, idx) => {
+          btn.querySelector('.lane-card-text').textContent = options[idx].text;
+        });
+        updateLaneCardHighlight();
+        vocabLaneCards.classList.remove('hidden');
+        updateHUD();
+      }
+
+      function updateLaneCardHighlight() {
+        document.querySelectorAll('.lane-choice-card').forEach((btn) => {
+          const lane = Number(btn.dataset.lane);
+          if (lane === gameState.player.lane) {
+            btn.classList.remove('border-cyan-400/70', 'bg-slate-950/95');
+            btn.classList.add('border-amber-300', 'bg-slate-900', 'ring-2', 'ring-amber-300/60');
+          } else {
+            btn.classList.add('border-cyan-400/70', 'bg-slate-950/95');
+            btn.classList.remove('border-amber-300', 'bg-slate-900', 'ring-2', 'ring-amber-300/60');
+          }
+        });
+      }
+
+      function getMultiplier() {
+        return Math.min(5, 1 + gameState.streak);
+      }
+
+      function updateHUD() {
+        const extraBadge = saveData.extraLives > 0
+          ? `<span class="text-xs font-extrabold text-rose-300 bg-rose-500/25 border border-rose-400/40 px-1.5 py-0.5 rounded-md ml-0.5">+${saveData.extraLives}</span>`
+          : '';
+        document.getElementById('heartsContainer').innerHTML =
+          Array.from({ length: 3 }, (_, i) =>
+            `<span class="${i < gameState.lives ? 'opacity-100' : 'opacity-25 grayscale'}">❤️</span>`
+          ).join('') + extraBadge;
+
+        const mult = getMultiplier();
+        document.getElementById('streakDisplay').textContent = `x${mult}`;
+        document.getElementById('coinsDisplay').textContent = saveData.coins;
+        document.getElementById('hudBoardStock').textContent = saveData.boardCount;
+        document.getElementById('btnBoardCount').textContent = saveData.boardCount;
+        document.getElementById('scoreDisplay').textContent = Math.floor(gameState.score);
+
+        const feverPill = document.getElementById('feverPill');
+        if (mult >= 5) {
+          feverPill.classList.remove('hidden');
+          feverPill.classList.add('flex');
+        } else {
+          feverPill.classList.add('hidden');
+          feverPill.classList.remove('flex');
+        }
+
+        const boardPill = document.getElementById('boardPill');
+        if (gameState.boardTimer > 0) {
+          boardPill.classList.remove('hidden');
+          boardPill.classList.add('flex');
+          document.getElementById('boardTimeText').textContent = `${Math.ceil(gameState.boardTimer)}s`;
+          document.getElementById('boardProgressBar').style.width = `${(gameState.boardTimer / 12.0) * 100}%`;
+        } else {
+          boardPill.classList.add('hidden');
+          boardPill.classList.remove('flex');
+        }
+
+        const magnetPill = document.getElementById('magnetPill');
+        if (gameState.magnetTimer > 0) {
+          magnetPill.classList.remove('hidden');
+          magnetPill.classList.add('flex');
+          document.getElementById('magnetTimeText').textContent = `${Math.ceil(gameState.magnetTimer)}s`;
+        } else {
+          magnetPill.classList.add('hidden');
+          magnetPill.classList.remove('flex');
+        }
+
+        const sneakerPill = document.getElementById('sneakerPill');
+        if (gameState.sneakerTimer > 0) {
+          sneakerPill.classList.remove('hidden');
+          sneakerPill.classList.add('flex');
+          document.getElementById('sneakerTimeText').textContent = `${Math.ceil(gameState.sneakerTimer)}s`;
+        } else {
+          sneakerPill.classList.add('hidden');
+          sneakerPill.classList.remove('flex');
+        }
+
+        if (gameState.gateSet && !gameState.gateSet.resolved) {
+          screenVignette.className = 'vignette-slowmo';
+        } else if (mult >= 5) {
+          screenVignette.className = 'vignette-fever';
+        } else {
+          screenVignette.className = '';
+        }
+      }
+
+      function addCoins(amount) {
+        saveData.coins += amount;
+        gameState.sessionCoins += amount;
+        persistSave();
+      }
+
+      function handleDamage(reasonHtml, isObstacle) {
+        if (isObstacle && gameState.boardTimer > 0) {
+          gameState.boardTimer = 0;
+          hoverboardMesh.visible = false;
+          gameState.invulnTimer = 1.4;
+          gameState.shakeTimer = 0.25;
+          clearObstacles();
+          sfx.powerup();
+          showToast('🛹 HOVERBOARD SCHILD! Crash abgefangen!', 'good');
+          updateHUD();
+          return;
+        }
+
+        if (gameState.lives > 1) {
+          gameState.lives--;
+        } else if (saveData.extraLives > 0) {
+          saveData.extraLives--;
+          persistSave();
+          gameState.invulnTimer = 1.5;
+          gameState.shakeTimer = 0.3;
+          clearObstacles();
+          sfx.powerup();
+          showToast('❤️ EXTRA-LEBEN EINGESETZT!', 'good');
+          updateHUD();
+          return;
+        } else {
+          gameState.lives = 0;
+        }
+
+        gameState.streak = 0;
+        gameState.invulnTimer = 1.3;
+        gameState.shakeTimer = 0.32;
+        if (isObstacle) sfx.crash();
+        else sfx.wrong();
+        updateHUD();
+        if (reasonHtml) showToast(reasonHtml, 'bad');
+        if (gameState.lives <= 0) finishGame();
+      }
+
+      function startGame() {
+        sfx.init();
+        clearWorld();
+        applyEquippedSkinAndBoard();
+
+        gameState.status = 'playing';
+        gameState.score = 0;
+        gameState.sessionCoins = 0;
+        gameState.lives = 3;
+        gameState.streak = saveData.startBoost ? 1 : 0;
+        if (saveData.startBoost) {
+          saveData.startBoost = false;
+          persistSave();
+        }
+        gameState.maxStreak = gameState.streak;
+        gameState.gatesAnswered = 0;
+        gameState.gatesCorrect = 0;
+        gameState.missedMap.clear();
+        gameState.recentIds = [];
+        gameState.baseSpeed = 24.5;
+        gameState.timeScale = 1.0;
+        gameState.nextGateTimer = 4.0;
+        gameState.invulnTimer = 0;
+        gameState.shakeTimer = 0;
+        gameState.magnetTimer = 0;
+        gameState.sneakerTimer = 0;
+        gameState.boardTimer = 0;
+        hoverboardMesh.visible = false;
+
+        gameState.player.lane = 0;
+        gameState.player.x = 0;
+        gameState.player.y = 0;
+        gameState.player.groundY = 0;
+        gameState.player.vy = 0;
+        gameState.player.isJumping = false;
+        gameState.player.slideTimer = 0;
+        gameState.player.runCycle = 0;
+
+        spawnParcoursWave(-36);
+        spawnParcoursWave(-68);
+
+        startScreen.classList.add('hidden');
+        pauseOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        shopModal.classList.add('hidden');
+        vocabListModal.classList.add('hidden');
+        vocabBanner.classList.add('hidden');
+        vocabLaneCards.classList.add('hidden');
+        hud.classList.remove('hidden');
+        mobileControls.classList.remove('hidden');
+        feedbackContainer.innerHTML = '';
+
+        updateHUD();
+      }
+
+      function finishGame() {
+        gameState.status = 'gameover';
+        hud.classList.add('hidden');
+        mobileControls.classList.add('hidden');
+        vocabBanner.classList.add('hidden');
+        vocabLaneCards.classList.add('hidden');
+        screenVignette.className = '';
+
+        const finalPts = Math.floor(gameState.score);
+        if (finalPts > saveData.highscore) {
+          saveData.highscore = finalPts;
+        }
+        const bonusCoins = Math.max(5, Math.floor(finalPts / 250));
+        addCoins(bonusCoins);
+
+        const missed = Array.from(gameState.missedMap.values());
+        gameState.lastSessionMissed = missed;
+        updateMistakePill();
+
+        const acc = gameState.gatesAnswered > 0
+          ? Math.round((gameState.gatesCorrect / gameState.gatesAnswered) * 100)
+          : 100;
+
+        document.getElementById('finalScoreText').textContent = finalPts;
+        document.getElementById('finalHighscoreText').textContent = saveData.highscore;
+        document.getElementById('finalCoinsText').textContent = `+${gameState.sessionCoins}`;
+        document.getElementById('finalAccText').textContent = `${acc}%`;
+        document.getElementById('endSummaryText').textContent =
+          `${gameState.gatesCorrect} von ${gameState.gatesAnswered} Vokabel-Toren richtig gemeistert!`;
+
+        const missedBox = document.getElementById('missedBox');
+        const missedList = document.getElementById('missedList');
+        const practiceBtn = document.getElementById('practiceMissedBtn');
+
+        if (missed.length > 0) {
+          missedBox.classList.remove('hidden');
+          practiceBtn.classList.remove('hidden');
+          missedList.innerHTML = missed
+            .map((v) => `<li><strong class="text-white">${v.fr}</strong> — <span class="text-rose-200">${v.de}</span></li>`)
+            .join('');
+        } else {
+          missedBox.classList.add('hidden');
+          practiceBtn.classList.add('hidden');
+        }
+
+        gameOverOverlay.classList.remove('hidden');
+      }
+
+      function showMainMenu() {
+        gameState.status = 'menu';
+        hud.classList.add('hidden');
+        mobileControls.classList.add('hidden');
+        vocabBanner.classList.add('hidden');
+        vocabLaneCards.classList.add('hidden');
+        pauseOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        startScreen.classList.remove('hidden');
+        screenVignette.className = '';
+        updateMenuBadges();
+      }
+
+      /**
+       * ======================================================================
+       * 7. PLAYER CONTROLS (Double-Spacebar & Double-Tap Hoverboard Activation)
+       * ======================================================================
+       */
+      function moveLeft() {
+        if (gameState.status !== 'playing') return;
+        if (gameState.player.lane > -1) {
+          gameState.player.lane--;
+          sfx.lane();
+          updateLaneCardHighlight();
+        }
+      }
+
+      function moveRight() {
+        if (gameState.status !== 'playing') return;
+        if (gameState.player.lane < 1) {
+          gameState.player.lane++;
+          sfx.lane();
+          updateLaneCardHighlight();
+        }
+      }
+
+      function jump() {
+        if (gameState.status !== 'playing') return;
+        if (!gameState.player.isJumping) {
+          gameState.player.isJumping = true;
+          gameState.player.slideTimer = 0;
+          gameState.player.vy = gameState.sneakerTimer > 0 ? 19.5 : 14.8;
+          sfx.jump();
+        }
+      }
+
+      function slide() {
+        if (gameState.status !== 'playing') return;
+        gameState.player.slideTimer = 0.72;
+        if (gameState.player.isJumping && gameState.player.y > gameState.player.groundY) {
+          gameState.player.vy = Math.min(gameState.player.vy, -26);
+        }
+        sfx.slide();
+      }
+
+      function activateBoard() {
+        if (gameState.status !== 'playing') return;
+        if (gameState.boardTimer > 0) {
+          showToast('🛹 Dein Hoverboard läuft bereits!', 'good');
+          return;
+        }
+        if (saveData.boardCount <= 0) {
+          sfx.wrong();
+          showToast('❌ Keine Boards mehr! Kaufe neue im Shop 🛒', 'bad');
+          return;
+        }
+        saveData.boardCount--;
+        persistSave();
+        gameState.boardTimer = 12.0;
+        hoverboardMesh.visible = true;
+        sfx.boardIgnite();
+        const b = SHOP_BOARDS.find((x) => x.id === saveData.equippedBoard) || SHOP_BOARDS[0];
+        showToast(`🛹 ${b.name.toUpperCase()} AKTIV! (Noch ${saveData.boardCount} übrig)`, 'good');
+        updateHUD();
+      }
+
+      let lastSpaceTime = 0;
+      window.addEventListener('keydown', (e) => {
+        if (gameState.status !== 'playing') return;
+        if (e.repeat) return;
+
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+          e.preventDefault();
+          moveLeft();
+        } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+          e.preventDefault();
+          moveRight();
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          const now = performance.now();
+          if (now - lastSpaceTime <= 320) {
+            activateBoard();
+            lastSpaceTime = 0;
+          } else {
+            jump();
+            lastSpaceTime = now;
+          }
+        } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+          e.preventDefault();
+          jump();
+        } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+          e.preventDefault();
+          slide();
+        } else if (e.key === 'e' || e.key === 'E' || e.key === 'Shift') {
+          e.preventDefault();
+          activateBoard();
+        } else if (e.key === '1') {
+          gameState.player.lane = -1;
+          sfx.lane();
+          updateLaneCardHighlight();
+        } else if (e.key === '2') {
+          gameState.player.lane = 0;
+          sfx.lane();
+          updateLaneCardHighlight();
+        } else if (e.key === '3') {
+          gameState.player.lane = 1;
+          sfx.lane();
+          updateLaneCardHighlight();
+        }
+      });
+
+      let touchX = 0;
+      let touchY = 0;
+      let lastTap = 0;
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) {
+          touchX = e.touches[0].clientX;
+          touchY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchend', (e) => {
+        if (gameState.status !== 'playing' || e.changedTouches.length === 0) return;
+        const dx = e.changedTouches[0].clientX - touchX;
+        const dy = e.changedTouches[0].clientY - touchY;
+        if (Math.abs(dx) < 14 && Math.abs(dy) < 14) {
+          const now = performance.now();
+          if (now - lastTap < 300) {
+            activateBoard();
+            lastTap = 0;
+          } else {
+            lastTap = now;
+          }
+          return;
+        }
+        if (Math.abs(dx) > Math.abs(dy)) {
+          if (dx > 22) moveRight();
+          else if (dx < -22) moveLeft();
+        } else {
+          if (dy < -22) jump();
+          else if (dy > 22) slide();
+        }
+      }, { passive: true });
+
+      document.getElementById('btnLeft').addEventListener('click', moveLeft);
+      document.getElementById('btnRight').addEventListener('click', moveRight);
+      document.getElementById('btnJump').addEventListener('click', jump);
+      document.getElementById('btnBoard').addEventListener('click', activateBoard);
+      document.getElementById('btnSlide').addEventListener('click', slide);
+
+      document.querySelectorAll('.lane-choice-card').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (gameState.status !== 'playing') return;
+          gameState.player.lane = Number(btn.dataset.lane);
+          sfx.lane();
+          updateLaneCardHighlight();
+        });
+      });
+
+      /**
+       * ======================================================================
+       * 8. MENU, SHOP & VOCAB LIST WIRING
+       * ======================================================================
+       */
+      document.getElementById('startBtn').addEventListener('click', startGame);
+      document.getElementById('restartBtn').addEventListener('click', startGame);
+      document.getElementById('endMenuBtn').addEventListener('click', showMainMenu);
+      document.getElementById('pauseMenuBtn').addEventListener('click', showMainMenu);
+
+      document.getElementById('pauseBtn').addEventListener('click', () => {
+        if (gameState.status === 'playing') {
+          gameState.status = 'paused';
+          pauseOverlay.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('resumeBtn').addEventListener('click', () => {
+        if (gameState.status === 'paused') {
+          gameState.status = 'playing';
+          pauseOverlay.classList.add('hidden');
+          lastTime = performance.now();
+        }
+      });
+
+      document.getElementById('practiceMissedBtn').addEventListener('click', () => {
+        gameState.scope = 'mistakes';
+        highlightScopePills();
+        startGame();
+      });
+
+      function updateMistakePill() {
+        const btn = document.getElementById('scopeMistakesBtn');
+        const count = gameState.lastSessionMissed.length;
+        btn.textContent = `Fehler (${count})`;
+        btn.disabled = count === 0;
+        if (count > 0) {
+          btn.classList.remove('text-slate-500');
+          btn.classList.add('text-rose-300');
+        } else {
+          btn.classList.add('text-slate-500');
+          btn.classList.remove('text-rose-300');
+        }
+      }
+
+      function highlightScopePills() {
+        document.querySelectorAll('.scope-pill').forEach((btn) => {
+          const isSmall = btn.dataset.scope === 'cestparti' || btn.dataset.scope === 'unite1';
+          const sizeClass = isSmall ? 'text-[11px]' : 'text-xs';
+          if (btn.dataset.scope === gameState.scope) {
+            btn.className = `scope-pill bg-cyan-500 text-slate-950 font-bold ${sizeClass} py-2 rounded-xl border border-cyan-300`;
+          } else {
+            btn.className = `scope-pill bg-slate-900/90 text-slate-300 font-bold ${sizeClass} py-2 rounded-xl border border-white/15 hover:bg-slate-800`;
+          }
+        });
+        updateMistakePill();
+      }
+
+      document.querySelectorAll('.scope-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (btn.disabled) return;
+          gameState.scope = btn.dataset.scope;
+          highlightScopePills();
+        });
+      });
+
+      document.querySelectorAll('.dir-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          gameState.direction = btn.dataset.dir;
+          document.querySelectorAll('.dir-pill').forEach((b) => {
+            if (b.dataset.dir === gameState.direction) {
+              b.className = 'dir-pill bg-amber-400 text-slate-950 font-bold text-xs py-2 rounded-xl border border-amber-200';
+            } else {
+              b.className = 'dir-pill bg-slate-900/90 text-slate-300 font-bold text-xs py-2 rounded-xl border border-white/15 hover:bg-slate-800';
+            }
+          });
+        });
+      });
+
+      let activeShopTab = 'skins';
+
+      function renderShop() {
+        updateMenuBadges();
+        const container = document.getElementById('shopItemsList');
+
+        if (activeShopTab === 'skins') {
+          container.innerHTML = SHOP_SKINS.map((s) => {
+            const owned = saveData.unlockedSkins.includes(s.id);
+            const eq = saveData.equippedSkin === s.id;
+            const afford = saveData.coins >= s.price;
+            let btn = '';
+            if (eq) {
+              btn = `<span class="bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-game font-bold text-xs px-3 py-2 rounded-xl">✅ Aktiv</span>`;
+            } else if (owned) {
+              btn = `<button type="button" data-shop="equip-skin" data-id="${s.id}" class="btn-arcade bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-game font-bold text-xs px-3.5 py-2 rounded-xl">Ausrüsten</button>`;
+            } else {
+              btn = `<button type="button" data-shop="buy-skin" data-id="${s.id}" ${afford ? '' : 'disabled'} class="btn-arcade ${afford ? 'bg-amber-400 hover:bg-amber-300 text-slate-950' : 'bg-slate-800 text-slate-500 cursor-not-allowed'} font-game font-bold text-xs px-3.5 py-2 rounded-xl">🥐 ${s.price}</button>`;
+            }
+            return `
+              <div class="flex items-center justify-between gap-3 bg-slate-900/90 border ${eq ? 'border-emerald-400/60' : 'border-white/10'} p-3 rounded-2xl">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-xl bg-slate-800 border border-white/15 flex items-center justify-center text-2xl">${s.icon}</div>
+                  <div>
+                    <div class="font-game font-bold text-white text-sm sm:text-base">${s.name}</div>
+                    <div class="text-xs text-slate-400">${s.desc}</div>
+                  </div>
+                </div>
+                <div>${btn}</div>
+              </div>
+            `;
+          }).join('');
+        } else if (activeShopTab === 'boards') {
+          const can1 = saveData.coins >= 40;
+          const can5 = saveData.coins >= 160;
+          const refillSection = `
+            <div class="bg-cyan-950/50 border border-cyan-400/40 rounded-2xl p-3 mb-2">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-cyan-300 mb-2">
+                🛹 Board-Vorrat nachkaufen (Aktuell: ${saveData.boardCount})
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-shop="buy-board-pack" data-qty="1" data-price="40" ${can1 ? '' : 'disabled'} class="btn-arcade ${can1 ? 'bg-amber-400 hover:bg-amber-300 text-slate-950' : 'bg-slate-800 text-slate-500 cursor-not-allowed'} font-game font-bold text-xs sm:text-sm py-2.5 px-3 rounded-xl flex items-center justify-between">
+                  <span>+1 Board</span>
+                  <span>🥐 40</span>
+                </button>
+                <button type="button" data-shop="buy-board-pack" data-qty="5" data-price="160" ${can5 ? '' : 'disabled'} class="btn-arcade ${can5 ? 'bg-amber-400 hover:bg-amber-300 text-slate-950' : 'bg-slate-800 text-slate-500 cursor-not-allowed'} font-game font-bold text-xs sm:text-sm py-2.5 px-3 rounded-xl flex items-center justify-between">
+                  <span>+5 Boards</span>
+                  <span>🥐 160</span>
+                </button>
+              </div>
+            </div>
+          `;
+
+          const designCards = SHOP_BOARDS.map((b) => {
+            const owned = saveData.unlockedBoards.includes(b.id);
+            const eq = saveData.equippedBoard === b.id;
+            const afford = saveData.coins >= b.price;
+            let btn = '';
+            if (eq) {
+              btn = `<span class="bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-game font-bold text-xs px-3 py-2 rounded-xl">✅ Aktiv</span>`;
+            } else if (owned) {
+              btn = `<button type="button" data-shop="equip-board" data-id="${b.id}" class="btn-arcade bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-game font-bold text-xs px-3.5 py-2 rounded-xl">Ausrüsten</button>`;
+            } else {
+              btn = `<button type="button" data-shop="buy-board" data-id="${b.id}" ${afford ? '' : 'disabled'} class="btn-arcade ${afford ? 'bg-amber-400 hover:bg-amber-300 text-slate-950' : 'bg-slate-800 text-slate-500 cursor-not-allowed'} font-game font-bold text-xs px-3.5 py-2 rounded-xl">🥐 ${b.price}</button>`;
+            }
+            return `
+              <div class="flex items-center justify-between gap-3 bg-slate-900/90 border ${eq ? 'border-emerald-400/60' : 'border-white/10'} p-3 rounded-2xl">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-xl bg-slate-800 border border-white/15 flex items-center justify-center text-2xl">${b.icon}</div>
+                  <div>
+                    <div class="font-game font-bold text-white text-sm sm:text-base">${b.name}</div>
+                    <div class="text-xs text-slate-400">${b.desc}</div>
+                  </div>
+                </div>
+                <div>${btn}</div>
+              </div>
+            `;
+          }).join('');
+
+          container.innerHTML = refillSection + designCards;
+        } else {
+          const canLife = saveData.coins >= 100 && saveData.extraLives < 3;
+          const canBoost = saveData.coins >= 80 && !saveData.startBoost;
+          container.innerHTML = `
+            <div class="flex items-center justify-between gap-3 bg-slate-900/90 border border-white/10 p-3 rounded-2xl">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-2xl">❤️</div>
+                <div>
+                  <div class="font-game font-bold text-white text-sm sm:text-base">Extra-Leben (${saveData.extraLives}/3)</div>
+                  <div class="text-xs text-slate-400">Rettet dich automatisch bei einem Crash</div>
+                </div>
+              </div>
+              <div>
+                ${saveData.extraLives >= 3
+                  ? `<span class="bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-game font-bold text-xs px-3 py-2 rounded-xl">MAX (3)</span>`
+                  : `<button type="button" data-shop="buy-life" ${canLife ? '' : 'disabled'} class="btn-arcade ${canLife ? 'bg-amber-400 hover:bg-amber-300 text-slate-950' : 'bg-slate-800 text-slate-500 cursor-not-allowed'} font-game font-bold text-xs px-3.5 py-2 rounded-xl">🥐 100</button>`
+                }
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-3 bg-slate-900/90 border border-white/10 p-3 rounded-2xl">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-2xl">⚡</div>
+                <div>
+                  <div class="font-game font-bold text-white text-sm sm:text-base">Start-Vorsprung (x2 Multiplikator)</div>
+                  <div class="text-xs text-slate-400">Starte deinen nächsten Lauf direkt mit x2</div>
+                </div>
+              </div>
+              <div>
+                ${saveData.startBoost
+                  ? `<span class="bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-game font-bold text-xs px-3 py-2 rounded-xl">✅ Bereit</span>`
+                  : `<button type="button" data-shop="buy-boost" ${canBoost ? '' : 'disabled'} class="btn-arcade ${canBoost ? 'bg-amber-400 hover:bg-amber-300 text-slate-950' : 'bg-slate-800 text-slate-500 cursor-not-allowed'} font-game font-bold text-xs px-3.5 py-2 rounded-xl">🥐 80</button>`
+                }
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      document.getElementById('shopItemsList').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-shop]');
+        if (!btn || btn.disabled) return;
+        const action = btn.dataset.shop;
+        const id = btn.dataset.id;
+
+        if (action === 'buy-skin') {
+          const item = SHOP_SKINS.find((s) => s.id === id);
+          if (item && saveData.coins >= item.price && !saveData.unlockedSkins.includes(id)) {
+            saveData.coins -= item.price;
+            saveData.unlockedSkins.push(id);
+            saveData.equippedSkin = id;
+            sfx.powerup();
+            applyEquippedSkinAndBoard();
+            persistSave();
+            renderShop();
+          }
+        } else if (action === 'equip-skin') {
+          saveData.equippedSkin = id;
+          sfx.lane();
+          applyEquippedSkinAndBoard();
+          persistSave();
+          renderShop();
+        } else if (action === 'buy-board-pack') {
+          const qty = Number(btn.dataset.qty);
+          const price = Number(btn.dataset.price);
+          if (saveData.coins >= price) {
+            saveData.coins -= price;
+            saveData.boardCount += qty;
+            sfx.powerup();
+            persistSave();
+            renderShop();
+          }
+        } else if (action === 'buy-board') {
+          const item = SHOP_BOARDS.find((b) => b.id === id);
+          if (item && saveData.coins >= item.price && !saveData.unlockedBoards.includes(id)) {
+            saveData.coins -= item.price;
+            saveData.unlockedBoards.push(id);
+            saveData.equippedBoard = id;
+            sfx.powerup();
+            applyEquippedSkinAndBoard();
+            persistSave();
+            renderShop();
+          }
+        } else if (action === 'equip-board') {
+          saveData.equippedBoard = id;
+          sfx.lane();
+          applyEquippedSkinAndBoard();
+          persistSave();
+          renderShop();
+        } else if (action === 'buy-life') {
+          if (saveData.coins >= 100 && saveData.extraLives < 3) {
+            saveData.coins -= 100;
+            saveData.extraLives++;
+            sfx.powerup();
+            persistSave();
+            renderShop();
+          }
+        } else if (action === 'buy-boost') {
+          if (saveData.coins >= 80 && !saveData.startBoost) {
+            saveData.coins -= 80;
+            saveData.startBoost = true;
+            sfx.powerup();
+            persistSave();
+            renderShop();
+          }
+        }
+      });
+
+      document.querySelectorAll('.shop-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          activeShopTab = tab.dataset.tab;
+          document.querySelectorAll('.shop-tab').forEach((t) => {
+            if (t.dataset.tab === activeShopTab) {
+              t.className = 'shop-tab bg-indigo-600 border-2 border-indigo-300 text-white font-game font-bold text-xs sm:text-sm py-2 rounded-xl';
+            } else {
+              t.className = 'shop-tab bg-slate-900 border-2 border-white/10 text-slate-300 font-game font-bold text-xs sm:text-sm py-2 rounded-xl';
+            }
+          });
+          renderShop();
+        });
+      });
+
+      function openShop() {
+        sfx.init();
+        renderShop();
+        shopModal.classList.remove('hidden');
+      }
+
+      document.getElementById('openShopBtn').addEventListener('click', openShop);
+      document.getElementById('endShopBtn').addEventListener('click', openShop);
+      document.getElementById('closeShopBtn').addEventListener('click', () => {
+        shopModal.classList.add('hidden');
+        updateMenuBadges();
+      });
+
+      // Vocabulary Reference List Modal
+      document.getElementById('vocabReferenceContent').innerHTML = VOCAB_LIST.map((v) => `
+        <div class="py-2 flex items-center justify-between gap-2">
+          <div>
+            <span class="text-slate-500 font-bold mr-1.5">${v.id}.</span>
+            <span class="font-bold text-white">${v.fr}</span>
+          </div>
+          <div class="text-cyan-200 text-right">${v.de}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('openVocabListBtn').addEventListener('click', () => {
+        vocabListModal.classList.remove('hidden');
+      });
+      document.getElementById('closeVocabListBtn').addEventListener('click', () => {
+        vocabListModal.classList.add('hidden');
+      });
+      document.getElementById('closeVocabListBottomBtn').addEventListener('click', () => {
+        vocabListModal.classList.add('hidden');
+      });
+
+      /**
+       * ======================================================================
+       * 9. MAIN 3D ANIMATION & PHYSICS LOOP
+       * ======================================================================
+       */
+      let lastTime = performance.now();
+
+      function updateSimulation(dt) {
+        if (gameState.status !== 'playing') {
+          const t = performance.now() * 0.003;
+          playerRoot.position.set(0, 0, 0);
+          playerVisual.rotation.y = Math.sin(t * 0.6) * 0.35;
+          leftArm.rotation.x = Math.sin(t) * 0.2;
+          rightArm.rotation.x = -Math.sin(t) * 0.2;
+          return;
+        }
+
+        playerVisual.rotation.y = 0;
+
+        let speed = gameState.baseSpeed + (gameState.boardTimer > 0 ? 3.5 : 0);
+        if (gameState.gateSet && !gameState.gateSet.resolved) {
+          speed = Math.abs(gameState.gateSet.startZ) / gameState.gateSet.duration;
+          gameState.timeScale = speed / gameState.baseSpeed;
+        } else {
+          gameState.timeScale += (1.0 - gameState.timeScale) * Math.min(1, dt * 5);
+          speed = speed * gameState.timeScale;
+        }
+
+        const dz = speed * dt;
+        const mult = getMultiplier();
+        const equippedB = SHOP_BOARDS.find((b) => b.id === saveData.equippedBoard) || SHOP_BOARDS[0];
+        const boardMult = gameState.boardTimer > 0 ? equippedB.bonus : 1.0;
+        gameState.score += dz * 1.4 * mult * boardMult;
+
+        for (let i = 0; i < scrollProps.length; i++) {
+          const p = scrollProps[i];
+          p.mesh.position.z += dz;
+          if (p.mesh.position.z > 16) {
+            p.mesh.position.z -= p.span;
+          }
+        }
+
+        if (gameState.invulnTimer > 0) gameState.invulnTimer -= dt;
+        if (gameState.shakeTimer > 0) gameState.shakeTimer -= dt;
+        if (gameState.magnetTimer > 0) gameState.magnetTimer = Math.max(0, gameState.magnetTimer - dt);
+        if (gameState.sneakerTimer > 0) gameState.sneakerTimer = Math.max(0, gameState.sneakerTimer - dt);
+        if (gameState.boardTimer > 0) {
+          gameState.boardTimer = Math.max(0, gameState.boardTimer - dt);
+          hoverboardMesh.visible = gameState.boardTimer > 0;
+        }
+
+        shoeMat.emissive.setHex(gameState.sneakerTimer > 0 ? 0x10b981 : 0x000000);
+        shoeMat.emissiveIntensity = gameState.sneakerTimer > 0 ? 0.65 : 0;
+
+        const targetX = gameState.player.lane * LANE_WIDTH;
+        const prevX = gameState.player.x;
+        gameState.player.x += (targetX - gameState.player.x) * Math.min(1, dt * 15);
+        const lateralVel = (gameState.player.x - prevX) / Math.max(0.001, dt);
+
+        if (gameState.player.slideTimer > 0) {
+          gameState.player.slideTimer = Math.max(0, gameState.player.slideTimer - dt);
+        }
+
+        let supportY = 0;
+        for (let i = 0; i < gameState.trains.length; i++) {
+          const t = gameState.trains[i];
+          t.mesh.position.z += dz;
+          const zCenter = t.mesh.position.z;
+          const halfLen = t.length / 2;
+          const frontZ = zCenter + halfLen;
+          const backZ = zCenter - halfLen;
+          const sameLane = Math.abs(gameState.player.x - t.lane * LANE_WIDTH) < 1.15;
+
+          if (sameLane) {
+            if (t.hasRamp && frontZ <= 0 && frontZ + t.rampLen >= 0) {
+              const progress = 1 - (0 - frontZ) / t.rampLen;
+              const rampHeight = Math.max(0, Math.min(t.roofY, progress * t.roofY));
+              supportY = Math.max(supportY, rampHeight);
+            }
+            if (backZ <= 0.6 && frontZ >= -0.6) {
+              if (gameState.player.y >= t.roofY - 0.55) {
+                supportY = Math.max(supportY, t.roofY);
+              } else if (!t.hit && gameState.invulnTimer <= 0) {
+                t.hit = true;
+                handleDamage('🚆 Achtung Metro! Über die Rampe hochlaufen!', true);
+              }
+            }
+          }
+        }
+
+        for (let i = gameState.trains.length - 1; i >= 0; i--) {
+          if (gameState.trains[i].mesh.position.z > 24) {
+            activeWorldGroup.remove(gameState.trains[i].mesh);
+            gameState.trains.splice(i, 1);
+          }
+        }
+
+        gameState.player.groundY = supportY;
+        if (gameState.player.isJumping || gameState.player.y > supportY) {
+          gameState.player.vy -= 42 * dt;
+          gameState.player.y += gameState.player.vy * dt;
+          if (gameState.player.y <= supportY) {
+            gameState.player.y = supportY;
+            gameState.player.vy = 0;
+            gameState.player.isJumping = false;
+          }
+        } else {
+          gameState.player.y = supportY;
+        }
+
+        for (let i = gameState.barriers.length - 1; i >= 0; i--) {
+          const b = gameState.barriers[i];
+          b.mesh.position.z += dz;
+          const bz = b.mesh.position.z;
+          const sameLane = Math.abs(gameState.player.x - b.lane * LANE_WIDTH) < 1.05;
+
+          if (!b.hit && sameLane && Math.abs(bz) < 0.7 && gameState.invulnTimer <= 0) {
+            if (b.kind === 'low') {
+              if (gameState.player.y < 1.05) {
+                b.hit = true;
+                handleDamage('🚧 Drüberspringen! (Leertaste / ⬆️)', true);
+              }
+            } else {
+              const sliding = gameState.player.slideTimer > 0;
+              const jumpedHigh = gameState.player.y > 2.55;
+              if (!sliding && !jumpedHigh) {
+                b.hit = true;
+                handleDamage('⬇️ Runterrutschen! (⬇️ / Wischen)', true);
+              }
+            }
+          }
+
+          if (bz > 16) {
+            activeWorldGroup.remove(b.mesh);
+            gameState.barriers.splice(i, 1);
+          }
+        }
+
+        for (let i = gameState.coins.length - 1; i >= 0; i--) {
+          const c = gameState.coins[i];
+          c.mesh.position.z += dz;
+          c.mesh.rotation.y += dt * 4.5;
+
+          if (gameState.magnetTimer > 0 && c.mesh.position.z > -18 && c.mesh.position.z < 3) {
+            c.mesh.position.x += (gameState.player.x - c.mesh.position.x) * Math.min(1, dt * 11);
+            c.mesh.position.y += (gameState.player.y + 1.1 - c.mesh.position.y) * Math.min(1, dt * 11);
+          }
+
+          if (!c.collected && Math.abs(c.mesh.position.z) < 1.1) {
+            const dx = Math.abs(c.mesh.position.x - gameState.player.x);
+            const dy = Math.abs(c.mesh.position.y - (gameState.player.y + 1.0));
+            if (dx < 1.25 && dy < 1.45) {
+              c.collected = true;
+              addCoins(2);
+              gameState.score += 25 * mult;
+              sfx.coin();
+            }
+          }
+
+          if (c.collected || c.mesh.position.z > 14) {
+            activeWorldGroup.remove(c.mesh);
+            gameState.coins.splice(i, 1);
+          }
+        }
+
+        for (let i = gameState.powerups.length - 1; i >= 0; i--) {
+          const p = gameState.powerups[i];
+          p.mesh.position.z += dz;
+          p.mesh.rotation.y += dt * 3.5;
+
+          if (!p.collected && Math.abs(p.mesh.position.z) < 1.2) {
+            const dx = Math.abs(p.mesh.position.x - gameState.player.x);
+            if (dx < 1.25 && gameState.player.y < 2.2) {
+              p.collected = true;
+              if (p.kind === 'mystery') {
+                sfx.mysteryBox();
+                const r = Math.random();
+                if (r < 0.45) {
+                  addCoins(50);
+                  showToast('🎁 MYSTERY BOX: +50 Croissant-Coins! 🥐', 'good');
+                } else if (r < 0.8) {
+                  saveData.boardCount++;
+                  persistSave();
+                  showToast('🎁 MYSTERY BOX: +1 Gratis Hoverboard! 🛹', 'good');
+                } else {
+                  if (gameState.lives < 3) {
+                    gameState.lives++;
+                  } else if (saveData.extraLives < 3) {
+                    saveData.extraLives++;
+                    persistSave();
+                  } else {
+                    addCoins(75);
+                  }
+                  showToast('🎁 MYSTERY BOX: +1 Extra-Leben! ❤️', 'good');
+                }
+              } else if (p.kind === 'magnet') {
+                sfx.powerup();
+                gameState.magnetTimer = 8.0;
+                showToast('🧲 MAGNET AKTIV! (8s)', 'good');
+              } else {
+                sfx.powerup();
+                gameState.sneakerTimer = 8.0;
+                showToast('👟 SUPER-SNEAKERS AKTIV! (8s)', 'good');
+              }
+            }
+          }
+
+          if (p.collected || p.mesh.position.z > 14) {
+            activeWorldGroup.remove(p.mesh);
+            gameState.powerups.splice(i, 1);
+          }
+        }
+
+        if (gameState.gateSet && !gameState.gateSet.resolved) {
+          const gs = gameState.gateSet;
+          gs.elapsed += dt;
+          gs.mesh.position.z += dz;
+
+          const rem = Math.max(0, gs.duration - gs.elapsed);
+          document.getElementById('gateTimerText').textContent = `${rem.toFixed(1)}s`;
+          document.getElementById('gateTimerBar').style.width = `${(rem / gs.duration) * 100}%`;
+
+          if (gs.mesh.position.z >= 0) {
+            gs.resolved = true;
+            vocabBanner.classList.add('hidden');
+            vocabLaneCards.classList.add('hidden');
+            gameState.gatesAnswered++;
+
+            const chosen = gs.options.find((o) => o.lane === gameState.player.lane);
+            if (chosen && chosen.isCorrect) {
+              gameState.gatesCorrect++;
+              gameState.streak++;
+              if (gameState.streak > gameState.maxStreak) gameState.maxStreak = gameState.streak;
+              const newMult = getMultiplier();
+              const bonusPts = 150 * newMult;
+              const bonusCoins = 15 * newMult;
+              gameState.score += bonusPts;
+              addCoins(bonusCoins);
+              sfx.correct(newMult);
+              showToast(`✅ Très bien ! +${bonusPts} Pkt • +${bonusCoins} 🥐`, 'good');
+            } else {
+              gameState.missedMap.set(gs.vocab.id, gs.vocab);
+              handleDamage(`❌ Richtig wäre: <span class="underline">${gs.correctText}</span>`, false);
+            }
+
+            activeWorldGroup.remove(gs.mesh);
+            if (gs.textures) gs.textures.forEach((t) => t.dispose());
+            gameState.gateSet = null;
+            gameState.nextGateTimer = 3.8;
+            spawnParcoursWave(-42);
+            spawnParcoursWave(-76);
+          }
+        } else {
+          let furthestZ = 0;
+          gameState.trains.forEach((t) => { if (t.mesh.position.z < furthestZ) furthestZ = t.mesh.position.z; });
+          gameState.barriers.forEach((b) => { if (b.mesh.position.z < furthestZ) furthestZ = b.mesh.position.z; });
+
+          if (furthestZ > -52 && gameState.nextGateTimer > 1.4) {
+            spawnParcoursWave(-76);
+          }
+
+          gameState.nextGateTimer -= dt;
+          if (gameState.nextGateTimer <= 0) {
+            spawnVocabGate();
+          }
+        }
+
+        playerRoot.position.set(gameState.player.x, gameState.player.y, 0);
+        playerVisual.visible = gameState.invulnTimer > 0
+          ? Math.floor(gameState.invulnTimer * 16) % 2 === 0
+          : true;
+        playerVisual.rotation.z = Math.max(-0.25, Math.min(0.25, -lateralVel * 0.015));
+
+        const sliding = gameState.player.slideTimer > 0;
+        if (sliding) {
+          playerVisual.scale.set(1.06, 0.5, 1.12);
+          playerVisual.rotation.x = 0.42;
+          leftLeg.rotation.x = -0.85;
+          rightLeg.rotation.x = 0.55;
+        } else {
+          playerVisual.scale.set(1, 1, 1);
+          playerVisual.rotation.x = 0;
+          if (gameState.boardTimer > 0) {
+            leftLeg.rotation.x = -0.25;
+            rightLeg.rotation.x = 0.25;
+            leftArm.rotation.x = -0.45;
+            rightArm.rotation.x = 0.45;
+          } else if (gameState.player.isJumping) {
+            leftLeg.rotation.x = 0.65;
+            rightLeg.rotation.x = -0.55;
+            leftArm.rotation.x = -2.3;
+            rightArm.rotation.x = -2.1;
+          } else {
+            gameState.player.runCycle += dt * speed * 0.68;
+            const s = Math.sin(gameState.player.runCycle);
+            leftLeg.rotation.x = s * 0.88;
+            rightLeg.rotation.x = -s * 0.88;
+            leftArm.rotation.x = -s * 0.78;
+            rightArm.rotation.x = s * 0.78;
+          }
+        }
+
+        const targetFov = (mult >= 5 || gameState.boardTimer > 0) ? 68 : 62;
+        if (Math.abs(camera.fov - targetFov) > 0.05) {
+          camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
+          camera.updateProjectionMatrix();
+        }
+
+        const shakeX = gameState.shakeTimer > 0 ? (Math.random() - 0.5) * 0.35 : 0;
+        const shakeY = gameState.shakeTimer > 0 ? (Math.random() - 0.5) * 0.35 : 0;
+        camera.position.x += (gameState.player.x * 0.45 + shakeX - camera.position.x) * Math.min(1, dt * 8);
+        camera.position.y += (4.6 + gameState.player.y * 0.55 + shakeY - camera.position.y) * Math.min(1, dt * 8);
+        camera.lookAt(gameState.player.x * 0.25, 1.8 + gameState.player.y * 0.35, -14);
+
+        updateHUD();
+      }
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+        updateSimulation(dt);
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      window.onload = function () {
+        lastTime = performance.now();
+        animate(lastTime);
+      };
+    })();
+  </script>
+</body>
+</html>
